@@ -8,18 +8,11 @@ checkRole(['admin']);
 // 1. XỬ LÝ THÊM KHUYẾN MÃI (POST) - ĐẶT LÊN ĐẦU ĐỂ CẬP NHẬT DỮ LIỆU NGAY
 // =========================================================================
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'them_khuyen_mai') {
-    $loaiphong       = trim($_POST['loaiphong'] ?? '');
+    $id_loaiphong       = (int)($_POST['id_loaiphong'] ?? '');
     $dem             = (int)($_POST['dem'] ?? 0);
     $phantramgiamgia = (int)($_POST['phantramgiamgia'] ?? 0);
 
-    $stmt_check = $conn->prepare("SELECT id FROM loaiphong WHERE tenphong = ?");
-    $stmt_check->bind_param("s", $loaiphong);
-    $stmt_check->execute();
-    $res_check = $stmt_check->get_result();
-
-    if ($res_check->num_rows > 0) {
-        $row = $res_check->fetch_assoc();
-        $id_loaiphong = $row['id'];
+    if (isset($id_loaiphong)) {
 
         $stmt_save = $conn->prepare("INSERT INTO khuyenmai (id_loaiphong, dem, phantramgiamgia, trangthai) VALUES (?, ?, ?, 'dangapdung')");
         $stmt_save->bind_param("iii", $id_loaiphong, $dem, $phantramgiamgia);
@@ -134,6 +127,10 @@ $stmt = $conn->prepare($sql);
 $stmt->bind_param($list_types, ...$list_params);
 $stmt->execute();
 $result = $stmt->get_result();
+//
+$types = [];
+$typeResult = $conn->query("SELECT id,tenphong FROM loaiphong ORDER BY tenphong");
+while ($t = $typeResult->fetch_assoc()) $types[] = $t;
 ?>
 
 
@@ -165,7 +162,15 @@ $result = $stmt->get_result();
 
                 <div class="form-group">
                     <label>Loại phòng *</label>
-                    <input class="form-control" type="text" name="loaiphong" required placeholder="Nhập loại phòng">
+                       <select name="id_loaiphong" class="form-control" required >
+                        <option value="">-- Chọn loại phòng --</option>
+                        <?php foreach ($types as $t): ?>
+                            <option value="<?= (int)$t['id'] ?>"
+                                <?= isset($editRoom['id_loaiphong']) && (int)$editRoom['id_loaiphong']===(int)$t['id']?'selected':'' ?>>
+                                <?= htmlspecialchars($t['tenphong']) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
                 </div>
 
                 <div class="form-group">
@@ -241,7 +246,7 @@ $result = $stmt->get_result();
             <tbody>
                 <?php while ($row = mysqli_fetch_assoc($result)): ?>
                     <tr>
-                        <td><?= htmlspecialchars($row['id'] ?? '') ?></td>
+                        <td><?= htmlspecialchars($row['id_khuyenmai'] ?? '') ?></td>
                         <td><?= htmlspecialchars($row['tenphong'] ?? '') ?></td>
                         <td><?= htmlspecialchars($row['dem'] ?? '') ?></td>
                         <td><?= htmlspecialchars($row['phantramgiamgia'] ?? '') ?></td>

@@ -58,6 +58,29 @@ if (!$user) {
 }
 
 $initial = mb_strtoupper(mb_substr($user['hoten'], 0, 1, 'UTF-8'), 'UTF-8');
+// LẤY LỊCH SỬ ĐẶT PHÒNG CỦA KHÁCH HÀNG
+$bookingSql = "
+    SELECT
+        d.id,
+        d.ngaynhan,
+        d.ngaytra,
+        d.sokhach,
+        d.tongtien,
+        d.trangthai,
+        d.thoigiandat,
+        p.sophong,
+        lp.tenphong
+    FROM datphong d
+    JOIN phong p ON p.id = d.id_phong
+    JOIN loaiphong lp ON lp.id = p.id_loaiphong
+    WHERE d.id_taikhoan = ?
+    ORDER BY d.thoigiandat DESC
+";
+
+$bookingStmt = $conn->prepare($bookingSql);
+$bookingStmt->bind_param("i", $id);
+$bookingStmt->execute();
+$bookings = $bookingStmt->get_result();
 ?>
 
 <div class="hh-page">
@@ -124,3 +147,117 @@ $initial = mb_strtoupper(mb_substr($user['hoten'], 0, 1, 'UTF-8'), 'UTF-8');
         </section>
     </div>
 </div>
+    <!-- LỊCH SỬ ĐẶT PHÒNG -->
+    <section class="hh-card hh-booking-history">
+
+        <div class="hh-card-heading">
+            <div>
+                <span class="hh-eyebrow">BOOKING HISTORY</span>
+                <h2>Lịch sử đặt phòng</h2>
+                <p>Theo dõi những lần đặt phòng của bạn.</p>
+            </div>
+            <span class="hh-heading-icon">✦</span>
+        </div>
+
+        <?php if ($bookings->num_rows > 0): ?>
+
+            <div class="hh-booking-list">
+
+                <?php while ($booking = $bookings->fetch_assoc()): ?>
+
+                    <?php
+                    $status = $booking['trangthai'];
+
+                    $statusClass = 'pending';
+
+                    if ($status === 'Da xac nhan') {
+                        $statusClass = 'confirmed';
+                    } elseif ($status === 'Da nhan phong') {
+                        $statusClass = 'checked-in';
+                    } elseif ($status === 'Hoan tat') {
+                        $statusClass = 'completed';
+                    } elseif ($status === 'Huy') {
+                        $statusClass = 'cancelled';
+                    }
+                    ?>
+
+                    <div class="hh-booking-item">
+
+                        <div class="hh-booking-top">
+                            <div>
+                                <span class="hh-booking-code">
+                                    Mã đặt phòng #<?= (int)$booking['id'] ?>
+                                </span>
+
+                                <h3>
+                                    <?= htmlspecialchars($booking['tenphong']) ?>
+                                </h3>
+
+                                <p>
+                                    Phòng số:
+                                    <strong><?= htmlspecialchars($booking['sophong']) ?></strong>
+                                </p>
+                            </div>
+
+                            <span class="hh-booking-status <?= $statusClass ?>">
+                                <?= htmlspecialchars($status) ?>
+                            </span>
+                        </div>
+
+                        <div class="hh-booking-details">
+
+                            <div>
+                                <span>Ngày nhận phòng</span>
+                                <strong>
+                                    <?= date('d/m/Y', strtotime($booking['ngaynhan'])) ?>
+                                </strong>
+                            </div>
+
+                            <div>
+                                <span>Ngày trả phòng</span>
+                                <strong>
+                                    <?= date('d/m/Y', strtotime($booking['ngaytra'])) ?>
+                                </strong>
+                            </div>
+
+                            <div>
+                                <span>Số khách</span>
+                                <strong>
+                                    <?= (int)$booking['sokhach'] ?> người
+                                </strong>
+                            </div>
+
+                            <div>
+                                <span>Ngày đặt</span>
+                                <strong>
+                                    <?= date('d/m/Y H:i', strtotime($booking['thoigiandat'])) ?>
+                                </strong>
+                            </div>
+
+                        </div>
+
+                        <div class="hh-booking-bottom">
+                            <span>Tổng thanh toán</span>
+
+                            <strong>
+                                <?= number_format((float)$booking['tongtien'], 0, ',', '.') ?>đ
+                            </strong>
+                        </div>
+
+                    </div>
+
+                <?php endwhile; ?>
+
+            </div>
+
+        <?php else: ?>
+
+            <div class="hh-booking-empty">
+                <div class="hh-empty-icon">⌂</div>
+                <h3>Bạn chưa có đơn đặt phòng nào</h3>
+                <p>Những đơn đặt phòng của bạn sẽ xuất hiện tại đây.</p>
+            </div>
+
+        <?php endif; ?>
+
+    </section>

@@ -57,30 +57,99 @@ if ($_SERVER['REQUEST_METHOD']==='POST' && ($_POST['action'] ?? '')==='update_st
     }
 }
 
+
 $keyword = trim($_GET['q'] ?? '');
 $filter = trim($_GET['status'] ?? '');
 
-$sql = "SELECT d.*,t.hoten,t.sdt,t.email,p.sophong,lp.tenphong
-        FROM datphong d
-        JOIN taikhoan t ON t.id=d.id_taikhoan
-        JOIN phong p ON p.id=d.id_phong
-        JOIN loaiphong lp ON lp.id=p.id_loaiphong
-        WHERE 1=1";
-$params=[]; $bind='';
-if ($keyword!=='') {
-    $sql .= " AND (t.hoten LIKE ? OR p.sophong LIKE ? OR CAST(d.id AS CHAR) LIKE ?)";
-    $like="%".$keyword."%";
-    $params=[$like,$like,$like]; $bind='sss';
+// PHÂN TRANG
+$limit = 10;
+$page = max(1, (int)($_GET['page_num'] ?? 1));
+
+// CÂU TRUY VẤN GỐC
+$baseSql = " FROM datphong d
+             LEFT JOIN taikhoan t ON t.id = d.id_taikhoan
+             JOIN phong p ON p.id = d.id_phong
+             JOIN loaiphong lp ON lp.id = p.id_loaiphong
+             WHERE 1=1";
+
+$params = [];
+$bind = '';
+
+// TÌM KIẾM
+if ($keyword !== '') {
+    $baseSql .= " AND (
+        COALESCE(t.hoten, d.ten_khach_vang_lai) LIKE ?
+        OR COALESCE(t.sdt, d.sdt_khach_vang_lai) LIKE ?
+        OR p.sophong LIKE ?
+        OR CAST(d.id AS CHAR) LIKE ?
+    )";
+
+    $like = "%" . $keyword . "%";
+    $params = [$like, $like, $like, $like];
+    $bind = 'ssss';
 }
-if (in_array($filter,['Cho xac nhan','Da xac nhan','Da nhan phong','Hoan tat','Huy'],true)) {
-    $sql .= " AND d.trangthai=?";
-    $params[]=$filter; $bind.='s';
+
+// LỌC TRẠNG THÁI
+if (in_array($filter, [
+    'Cho xac nhan',
+    'Da xac nhan',
+    'Da nhan phong',
+    'Hoan tat',
+    'Huy'
+], true)) {
+    $baseSql .= " AND d.trangthai = ?";
+    $params[] = $filter;
+    $bind .= 's';
 }
-$sql .= " ORDER BY d.id DESC";
-$stmt=$conn->prepare($sql);
-if ($params) $stmt->bind_param($bind,...$params);
+
+// ĐẾM TỔNG SỐ ĐƠN
+$countSql = "SELECT COUNT(*) AS total " . $baseSql;
+$countStmt = $conn->prepare($countSql);
+
+if ($params) {
+    $countStmt->bind_param($bind, ...$params);
+}
+
+$countStmt->execute();
+$totalRows = (int)$countStmt->get_result()
+                             ->fetch_assoc()['total'];
+$countStmt->close();
+
+// TÍNH TỔNG SỐ TRANG
+$totalPages = max(1, (int)ceil($totalRows / $limit));
+
+// ĐẢM BẢO TRANG KHÔNG VƯỢT QUÁ GIỚI HẠN
+$page = min($page, $totalPages);
+
+// TÍNH VỊ TRÍ BẮT ĐẦU
+$offset = ($page - 1) * $limit;
+
+// LẤY DỮ LIỆU CỦA TRANG HIỆN TẠI
+$sql = "SELECT
+            d.*,
+            COALESCE(t.hoten, d.ten_khach_vang_lai) AS hoten,
+            COALESCE(t.sdt, d.sdt_khach_vang_lai) AS sdt,
+            COALESCE(t.email, d.email_khach_vang_lai) AS email,
+            COALESCE(t.diachi, d.diachi_khach_vang_lai) AS diachi,
+            p.sophong,
+            lp.tenphong
+        " . $baseSql . "
+        ORDER BY d.id DESC
+        LIMIT ? OFFSET ?";
+
+$stmt = $conn->prepare($sql);
+
+$dataParams = $params;
+$dataParams[] = $limit;
+$dataParams[] = $offset;
+
+$dataBind = $bind . 'ii';
+
+$stmt->bind_param($dataBind, ...$dataParams);
 $stmt->execute();
-$result=$stmt->get_result();
+
+$result = $stmt->get_result();
+
 
 $summary=$conn->query("
  SELECT
@@ -91,6 +160,8 @@ $summary=$conn->query("
  SUM(trangthai='Huy') cancelled
  FROM datphong
 ")->fetch_assoc();
+// Phân trang
+
 ?>
 
 <div class="hh-page">
@@ -140,7 +211,7 @@ $summary=$conn->query("
                     <?php while($r=$result->fetch_assoc()): ?>
                     <tr>
                         <td><strong>#<?= (int)$r['id'] ?></strong><br><small><?= htmlspecialchars($r['thoigiandat']) ?></small></td>
-                        <td><?= htmlspecialchars($r['hoten']??$r['ten_khach_vang_lai']) ?><br><small><?= htmlspecialchars($r['sdt']??$r['sdt_khach_vang_lai']) ?></small><br><small><?= htmlspecialchars($r['email']??$r['email_khach_vang_lai']) ?></small></td>
+                        <td><?= htmlspecialchars($r['hoten']) ?><br><small><?= htmlspecialchars($r['sdt']) ?></small><br><small><?= htmlspecialchars($r['email']) ?></small></td>
                         <td><strong><?= htmlspecialchars($r['sophong']) ?></strong><br><small><?= htmlspecialchars($r['tenphong']) ?></small></td>
                         <td><?= date('d/m/Y H:i',strtotime($r['ngaynhan'])) ?><br>đến<br><?= date('d/m/Y H:i',strtotime($r['ngaytra'])) ?></td>
                         <td><?= (int)$r['sokhach'] ?></td>
@@ -173,3 +244,47 @@ $summary=$conn->query("
         </div>
     </section>
 </div>
+
+<div class="pagination">
+
+    <!-- Nút trang trước -->
+    <?php if ($page > 1): ?>
+        <?php
+        $queryParams = $_GET;
+        $queryParams['page_num'] = $page - 1;
+        ?>
+        <a href="?<?= htmlspecialchars(http_build_query($queryParams)) ?>">
+            &laquo;
+        </a>
+    <?php endif; ?>
+
+    <!-- Các số trang -->
+    <?php for ($i = 1; $i <= $totalPages; $i++): ?>
+        <?php
+        $queryParams = $_GET;
+        $queryParams['page_num'] = $i;
+        ?>
+
+        <a
+            href="?<?= htmlspecialchars(http_build_query($queryParams)) ?>"
+            class="<?= $i === $page ? 'active' : '' ?>"
+        >
+            <?= $i ?>
+        </a>
+    <?php endfor; ?>
+
+    <!-- Nút trang sau -->
+    <?php if ($page < $totalPages): ?>
+        <?php
+        $queryParams = $_GET;
+        $queryParams['page_num'] = $page + 1;
+        ?>
+        <a href="?<?= htmlspecialchars(http_build_query($queryParams)) ?>">
+            &raquo;
+        </a>
+    <?php endif; ?>
+
+</div>
+
+
+

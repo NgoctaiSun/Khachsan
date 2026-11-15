@@ -17,31 +17,39 @@ a {
     color: inherit;
 }
 
-/* 1. Header Navigation */
+/* 1. HEADER NAVIGATION */
 .site-header {
     position: sticky;
     top: 0;
     z-index: 1000;
-    background-color: #3d4a52 !important; /* Màu xám đen cao cấp */
+    width: 100%;
+    background-color: #3d4a52 !important;
     color: #fff;
     box-shadow: 0 2px 8px rgba(0,0,0,0.15);
 }
 
 .header-inner {
     max-width: 1200px;
+    width: 100%;
     margin: 0 auto;
     height: 70px;
     padding: 0 20px;
+    box-sizing: border-box;
+
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 20px;
 }
 
+/*  LOGO VÀ TÊN KHÁCH SẠN */
 .brand {
     display: flex;
     align-items: center;
     gap: 10px;
     color: #d4a57c;
+    text-decoration: none;
+    flex-shrink: 0;
 }
 
 .brand-logo {
@@ -52,6 +60,13 @@ a {
     display: grid;
     place-items: center;
     font-weight: bold;
+    flex-shrink: 0;
+}
+
+.brand-text {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.3;
 }
 
 .brand-text strong {
@@ -67,9 +82,11 @@ a {
     color: #d4a57c;
 }
 
+/*  MENU ĐIỀU HƯỚNG */
 .main-nav {
     display: flex;
     align-items: center;
+    justify-content: flex-end;
     gap: 25px;
 }
 
@@ -77,12 +94,106 @@ a {
     color: #e0e0e0;
     font-size: 14px;
     font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
     transition: color 0.3s;
 }
 
-.main-nav a:hover, .main-nav a.active {
+.main-nav a:hover,
+.main-nav a.active {
     color: #d4a57c;
 }
+
+/* NÚT ĐĂNG NHẬP / ĐĂNG XUẤT */
+.main-nav .nav-button {
+    padding: 9px 17px;
+    border: 1px solid #d4a57c;
+    border-radius: 6px;
+    color: #d4a57c;
+    transition: all 0.3s ease;
+}
+
+.main-nav .nav-button:hover {
+    background-color: #d4a57c;
+    color: #3d4a52;
+}
+
+/*  NÚT MENU MOBILE */
+.menu-toggle {
+    display: none;
+    border: none;
+    background: transparent;
+    color: #d4a57c;
+    font-size: 26px;
+    cursor: pointer;
+    padding: 5px;
+}
+
+/*  RESPONSIVE TABLET VÀ MOBILE */
+@media (max-width: 900px) {
+    .header-inner {
+        height: 65px;
+    }
+
+    .menu-toggle {
+        display: block;
+    }
+
+    .main-nav {
+        display: none;
+        position: absolute;
+        top: 100%;
+        left: 0;
+        width: 100%;
+        box-sizing: border-box;
+
+        flex-direction: column;
+        align-items: stretch;
+        justify-content: flex-start;
+        gap: 0;
+
+        padding: 10px 20px 15px;
+        background-color: #3d4a52;
+        box-shadow: 0 5px 8px rgba(0,0,0,0.15);
+    }
+
+    /* Khi nhấn nút menu */
+    .main-nav.show {
+        display: flex;
+    }
+
+    .main-nav a {
+        display: block;
+        padding: 13px 10px;
+        border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+
+    .main-nav .nav-button {
+        margin-top: 10px;
+        text-align: center;
+    }
+}
+
+/*  MÀN HÌNH ĐIỆN THOẠI NHỎ */
+@media (max-width: 480px) {
+    .header-inner {
+        padding: 0 14px;
+    }
+
+    .brand-logo {
+        width: 33px;
+        height: 33px;
+    }
+
+    .brand-text strong {
+        font-size: 14px;
+    }
+
+    .brand-text small {
+        font-size: 7px;
+    }
+}
+
 
 /* 2. Hero Section */
 .hero {

@@ -93,32 +93,88 @@ $types = [];
 $typeResult = $conn->query("SELECT id,tenphong FROM loaiphong ORDER BY tenphong");
 while ($t = $typeResult->fetch_assoc()) $types[] = $t;
 
+
 $keyword = trim($_GET['q'] ?? '');
 $statusFilter = trim($_GET['status'] ?? '');
 
-$sql = "SELECT p.*,lp.tenphong,lp.gia
-        FROM phong p JOIN loaiphong lp ON lp.id=p.id_loaiphong
-        WHERE 1=1";
+// PHÂN TRANG
+$limit = 10;
+$page = max(1, (int)($_GET['page_num'] ?? 1));
+
+// CÂU TRUY VẤN GỐC
+$baseSql = " FROM phong p
+             JOIN loaiphong lp ON lp.id = p.id_loaiphong
+             WHERE 1=1";
+
 $params = [];
 $typesBind = '';
 
+// TÌM KIẾM THEO SỐ PHÒNG HOẶC TÊN LOẠI PHÒNG
 if ($keyword !== '') {
-    $sql .= " AND (p.sophong LIKE ? OR lp.tenphong LIKE ?)";
-    $like = "%".$keyword."%";
-    $params[] = $like; $params[] = $like;
+    $baseSql .= " AND (p.sophong LIKE ? OR lp.tenphong LIKE ?)";
+
+    $like = "%" . $keyword . "%";
+    $params[] = $like;
+    $params[] = $like;
+
     $typesBind .= 'ss';
 }
-if (in_array($statusFilter,['Trong','Da dat','Bao tri'],true)) {
-    $sql .= " AND p.trangthai=?";
+
+// LỌC THEO TRẠNG THÁI
+if (in_array($statusFilter, ['Trong','Da dat','Bao tri'], true)) {
+    $baseSql .= " AND p.trangthai = ?";
+
     $params[] = $statusFilter;
     $typesBind .= 's';
 }
-$sql .= " ORDER BY p.id DESC";
+
+// ĐẾM TỔNG SỐ PHÒNG SAU KHI TÌM KIẾM VÀ LỌC
+$countSql = "SELECT COUNT(*) AS total " . $baseSql;
+
+$countStmt = $conn->prepare($countSql);
+
+if ($params) {
+    $countStmt->bind_param($typesBind, ...$params);
+}
+
+$countStmt->execute();
+
+$totalRows = (int)$countStmt
+    ->get_result()
+    ->fetch_assoc()['total'];
+
+$countStmt->close();
+
+// TÍNH TỔNG SỐ TRANG
+$totalPages = max(1, (int)ceil($totalRows / $limit));
+
+// ĐẢM BẢO TRANG HIỆN TẠI HỢP LỆ
+$page = min($page, $totalPages);
+
+// TÍNH VỊ TRÍ BẮT ĐẦU
+$offset = ($page - 1) * $limit;
+
+// TRUY VẤN DANH SÁCH PHÒNG
+$sql = "SELECT p.*, lp.tenphong, lp.gia "
+     . $baseSql .
+     " ORDER BY p.id DESC
+       LIMIT ? OFFSET ?";
 
 $stmt = $conn->prepare($sql);
-if ($params) $stmt->bind_param($typesBind,...$params);
+
+// Thêm LIMIT và OFFSET vào danh sách tham số
+$dataParams = $params;
+$dataParams[] = $limit;
+$dataParams[] = $offset;
+
+$dataTypes = $typesBind . 'ii';
+
+$stmt->bind_param($dataTypes, ...$dataParams);
+
 $stmt->execute();
+
 $rooms = $stmt->get_result();
+
 
 $countResult = $conn->query("
     SELECT
@@ -262,4 +318,47 @@ $stats = $countResult->fetch_assoc();
             </table>
         </div>
     </section>
+</div>
+<div class="pagination">
+
+    <!-- TRANG TRƯỚC -->
+    <?php if ($page > 1): ?>
+        <?php
+        $queryParams = $_GET;
+        unset($queryParams['edit']);
+        $queryParams['page_num'] = $page - 1;
+        ?>
+        <a href="?<?= htmlspecialchars(http_build_query($queryParams)) ?>">
+            &laquo;
+        </a>
+    <?php endif; ?>
+
+    <!-- SỐ TRANG -->
+    <?php for ($i = 1; $i <= $totalPages; $i++): ?>
+        <?php
+        $queryParams = $_GET;
+        unset($queryParams['edit']);
+        $queryParams['page_num'] = $i;
+        ?>
+
+        <a
+            href="?<?= htmlspecialchars(http_build_query($queryParams)) ?>"
+            class="<?= $i === $page ? 'active' : '' ?>"
+        >
+            <?= $i ?>
+        </a>
+    <?php endfor; ?>
+
+    <!-- TRANG SAU -->
+    <?php if ($page < $totalPages): ?>
+        <?php
+        $queryParams = $_GET;
+        unset($queryParams['edit']);
+        $queryParams['page_num'] = $page + 1;
+        ?>
+        <a href="?<?= htmlspecialchars(http_build_query($queryParams)) ?>">
+            &raquo;
+        </a>
+    <?php endif; ?>
+
 </div>
