@@ -143,7 +143,7 @@ if (isset($allowedPages[$page])) {
 
             <div class="hh-sidebar-label">ĐIỀU HƯỚNG</div>
             <a href="../index.php"><span class="hh-menu-icon">⌂</span> Về trang khách sạn</a>
-            <a href="../logout.php"><span class="hh-menu-icon">↪</span> Đăng xuất</a>
+            <a href="../pages/logout.php"><span class="hh-menu-icon">↪</span> Đăng xuất</a>
         </nav>
     </aside>
 

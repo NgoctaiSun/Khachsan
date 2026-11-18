@@ -25,12 +25,25 @@ $roomsStmt->bind_param("i", $id);
 $roomsStmt->execute();
 $physicalRooms = $roomsStmt->get_result();
 
-// 3. Chuẩn hóa đường dẫn ảnh chính
-$img = trim((string)($room['anhphong'] ?? ''));
-$mainImgPath = 'images/A1.jpg';
-if ($img !== '' && is_file(__DIR__ . '/../images/' . basename($img))) {
-    $mainImgPath = 'images/' . basename($img);
+// 3. Lấy danh sách ảnh từ cột anhphong (tối đa 4 ảnh: 1 ảnh lớn + 3 ảnh nhỏ)
+$rawImages = !empty($room['anhphong']) ? explode(',', $room['anhphong']) : [];
+$allImages = [];
+
+foreach ($rawImages as $item) {
+    $path = trim($item);
+    if ($path !== '') {
+        if (strpos($path, 'images/') !== 0) {
+            $path = 'images/' . ltrim($path, '/');
+        }
+        $allImages[] = $path;
+    }
 }
+
+// Ảnh lớn mặc định là ảnh đầu tiên
+$mainImgPath = $allImages[0] ?? 'images/default.jpg';
+
+// Lấy tối đa 3 ảnh tiếp theo làm album ảnh nhỏ
+$thumbImages = array_slice($allImages, 1, 3);
 
 // 4. Lấy thông tin khuyến mãi nếu có
 $sqlDiscount = "SELECT * FROM khuyenmai WHERE id_loaiphong = $id and trangthai = 'dangapdung'";
@@ -114,27 +127,26 @@ $comments = $commentsStmt->get_result();
 
         <div style="display: flex; gap: 40px; flex-wrap: wrap;">
 
-            <!-- CỘT TRÁI: BỘ BỘ ẢNH GALLERY -->
-            <div style="flex: 1.2; min-width: 320px;">
-                <div style="width: 100%; height: 380px; border-radius: 16px; overflow: hidden; box-shadow: 0 8px 20px rgba(0,0,0,0.1); margin-bottom: 15px;">
-                    <img id="detailMainImg" src="<?= htmlspecialchars($mainImgPath) ?>" alt="<?= htmlspecialchars($room['tenphong']) ?>" style="width: 100%; height: 100%; object-fit: cover;">
-                </div>
+            <!-- CỘT TRÁI: BỘ ẢNH GALLERY -->
+<div style="flex: 1.2; min-width: 320px;">
+    <div style="width: 100%; height: 380px; border-radius: 16px; overflow: hidden; box-shadow: 0 8px 20px rgba(0,0,0,0.1); margin-bottom: 15px;">
+        <img id="detailMainImg" src="<?= htmlspecialchars($mainImgPath) ?>" alt="<?= htmlspecialchars($room['tenphong']) ?>" style="width: 100%; height: 100%; object-fit: cover; transition: opacity 0.2s;">
+    </div>
 
-                <!-- Album ảnh nhỏ -->
-                <div style="display: flex; gap: 10px; overflow-x: auto; padding-bottom: 5px;">
-                    <?php
-                    $galleryImages = ['A1.jpg', 'A2.jpg', 'A3.jpg', 'A4.jpg', 'A5.jpg', 'A6.jpg'];
-                    foreach ($galleryImages as $gImg):
-                    ?>
-                        <img src="images/<?= $gImg ?>"
-                            onclick="document.getElementById('detailMainImg').src='images/<?= $gImg ?>'"
-                            style="width: 75px; height: 55px; object-fit: cover; border-radius: 8px; cursor: pointer; border: 2px solid #e2e8f0; transition: transform 0.2s;"
-                            onmouseover="this.style.transform='scale(1.05)'"
-                            onmouseout="this.style.transform='scale(1)'">
-                    <?php endforeach; ?>
-                </div>
-            </div>
-
+    <!-- Album tối đa 3 ảnh nhỏ (bấm vào để hoán đổi với ảnh lớn) -->
+    <?php if (!empty($thumbImages)): ?>
+        <div style="display: flex; gap: 10px; overflow-x: auto; padding-bottom: 5px;">
+            <?php foreach ($thumbImages as $gImg): ?>
+                <img src="<?= htmlspecialchars($gImg) ?>"
+                    onclick="swapRoomImage(this)"
+                    title="Bấm để phóng to ảnh này"
+                    style="width: 90px; height: 65px; object-fit: cover; border-radius: 8px; cursor: pointer; border: 2px solid #e2e8f0; transition: transform 0.2s, border-color 0.2s;"
+                    onmouseover="this.style.transform='scale(1.05)'; this.style.borderColor='#c5a059';"
+                    onmouseout="this.style.transform='scale(1)'; this.style.borderColor='#e2e8f0';">
+            <?php endforeach; ?>
+        </div>
+    <?php endif; ?>
+</div>
             <!-- CỘT PHẢI: THÔNG TIN CHI TIẾT & ĐẶT PHÒNG -->
             <div style="flex: 1.5; min-width: 320px; display: flex; flex-direction: column; justify-content: space-between;">
                 <div>
@@ -311,41 +323,45 @@ $comments = $commentsStmt->get_result();
             </div>
 
             <!-- CỘT DANH SÁCH BÌNH LUẬN -->
-            <div style="flex: 1.5; min-width: 300px; ">
-                <h3 style="font-size: 18px; color: #0f172a; margin-bottom: 15px;">💬 Đánh Giá Từ Khách Hàng</h3>
-                <?php if ($comments && $comments->num_rows > 0): ?>
-                    <div style="display: flex; flex-direction: column; gap: 15px;">
-                        <?php while ($c = $comments->fetch_assoc()): ?>
-                            <div style="background: #f8fafc; padding: 15px 20px; border-radius: 12px; border: 1px solid #e2e8f0;">
-                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
-                                    <strong><?= htmlspecialchars($c['hoten']) ?></strong>
-                                    <span style="color: #f59e0b;"><?= str_repeat('★', (int)$c['sao']) ?></span>
-                                </div>
-                                <p style="font-size: 14px; color: #475569; margin: 5px 0;"><?= htmlspecialchars($c['noidung']) ?></p>
-                                <small style="color: #94a3b8; font-size: 12px;"><?= date("d/m/Y H:i", strtotime($c['ngaybinhluan'])) ?></small>
-                            </div>
-                            <?php if (!empty($c['phanhoi_admin'])): ?>
-                                <div class="mt-2 p-3 bg-light border-start border-4 border-success rounded-3 shadow-sm ms-3">
-                                    <div class="d-flex justify-content-between align-items-center mb-1">
-                                        <span class="fw-bold text-success small">
-                                            <i class="fa-solid fa-user-shield me-1"></i>Phản hồi từ Quản trị viên
-                                        </span>
-                                        <?php if (!empty($c['ngayphanhoi'])): ?>
-                                            <span class="text-muted" style="font-size: 11px;">
-                                                <i class="fa-regular fa-clock me-1"></i><?= date("d/m/Y H:i", strtotime($c['ngayphanhoi'])) ?>
-                                            </span>
-                                        <?php endif; ?>
-                                    </div>
-                                    <p class="mb-0 text-dark small" style="line-height: 1.5;"><?= nl2br(htmlspecialchars($c['phanhoi_admin'])) ?></p>
-                                </div>
-                            <?php endif; ?>
-                        <?php endwhile; ?>
-
+            <div style="flex: 1.5; min-width: 300px;">
+    <h3 style="font-size: 18px; color: #0f172a; margin-bottom: 15px;">💬 Đánh Giá Từ Khách Hàng</h3>
+    <?php if ($comments && $comments->num_rows > 0): ?>
+        <div style="display: flex; flex-direction: column; gap: 15px;">
+            <?php while ($c = $comments->fetch_assoc()): ?>
+                <div style="background: #f8fafc; padding: 15px 20px; border-radius: 12px; border: 1px solid #e2e8f0;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+                        <strong style="color: #0f172a;"><?= htmlspecialchars($c['hoten']) ?></strong>
+                        <span style="color: #f59e0b;"><?= str_repeat('★', (int)$c['sao']) ?></span>
                     </div>
-                <?php else: ?>
-                    <p style="color: #64748b; font-size: 14px; font-style: italic;">Chưa có bình luận nào cho loại phòng này. Hãy trải nghiệm và là người đầu tiên đánh giá!</p>
-                <?php endif; ?>
-            </div>
+                    <p style="font-size: 14px; color: #475569; margin: 5px 0; line-height: 1.6;"><?= htmlspecialchars($c['noidung']) ?></p>
+                    <small style="color: #94a3b8; font-size: 12px;"><?= date("d/m/Y H:i", strtotime($c['ngaybinhluan'])) ?></small>
+
+                    <!-- Khung phản hồi của Quản trị viên nằm gọn bên dưới bình luận -->
+                    <?php if (!empty($c['phanhoi_admin'])): ?>
+                        <div style="margin-top: 12px; margin-left: 16px; padding: 12px 16px; background: #ffffff; border-left: 4px solid #b38b4d; border-radius: 0 10px 10px 0; box-shadow: 0 2px 8px rgba(0,0,0,0.04);">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 10px;">
+                                <span style="font-weight: 700; color: #b38b4d; font-size: 13px; display: inline-flex; align-items: center; gap: 6px;">
+                                    <span style="background: #fef3c7; color: #92400e; padding: 2px 8px; border-radius: 4px; font-size: 11px;">ADMIN</span>
+                                    Phản hồi từ Quản trị viên
+                                </span>
+                                <?php if (!empty($c['ngayphanhoi'])): ?>
+                                    <span style="color: #94a3b8; font-size: 11px;">
+                                        <?= date("d/m/Y H:i", strtotime($c['ngayphanhoi'])) ?>
+                                    </span>
+                                <?php endif; ?>
+                            </div>
+                            <p style="margin: 0; color: #334155; font-size: 13.5px; line-height: 1.6;">
+                                <?= nl2br(htmlspecialchars($c['phanhoi_admin'])) ?>
+                            </p>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            <?php endwhile; ?>
+        </div>
+    <?php else: ?>
+        <p style="color: #64748b; font-size: 14px; font-style: italic;">Chưa có bình luận nào cho loại phòng này. Hãy trải nghiệm và là người đầu tiên đánh giá!</p>
+    <?php endif; ?>
+</div>
         </div>
 
     </div>
@@ -359,4 +375,13 @@ $comments = $commentsStmt->get_result();
             selected.dataset.datphong || '';
 
     });
+    function swapRoomImage(thumbEl) {
+    const mainImg = document.getElementById('detailMainImg');
+    const oldMainSrc = mainImg.getAttribute('src');
+    const newMainSrc = thumbEl.getAttribute('src');
+
+    // Hoán đổi đường dẫn giữa ảnh lớn và ảnh nhỏ
+    mainImg.setAttribute('src', newMainSrc);
+    thumbEl.setAttribute('src', oldMainSrc);
+}
 </script>

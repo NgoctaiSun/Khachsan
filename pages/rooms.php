@@ -89,58 +89,20 @@ $queryError = $result === false ? mysqli_error($conn) : '';
             </div>
         <?php elseif ($result && mysqli_num_rows($result) > 0): 
             while ($row = mysqli_fetch_assoc($result)): 
-                /*
-                 * Chuẩn hóa ảnh phòng.
-                 * DB có thể lưu: A1.jpg, images/A1.jpg, /images/A1.jpg,
-                 * images/rooms/A1.jpg... nên không nối "images/" mù quáng.
-                 */
-                $imgName = trim((string)($row['anhphong'] ?? ''));
-                $imgPath = 'images/A1.jpg';
+              // Lấy chuỗi ảnh từ bảng loaiphong, tách dấu phẩy và lấy tấm đầu tiên
+$dsAnh = !empty($row['anhphong']) ? explode(',', $row['anhphong']) : [];
+$imgPath = trim($dsAnh[0] ?? '');
 
-                // Ảnh fallback có thật trong project.
-                $fallbackImages = ['A1.jpg', 'A2.jpg', 'A3.jpg', 'A4.jpg', 'A5.jpg', 'A6.jpg'];
-                $fallback = $fallbackImages[((int)$row['id'] - 1) % count($fallbackImages)];
-
-                if ($imgName !== '') {
-                    $cleanImg = preg_replace('/[?#].*$/', '', str_replace('\\', '/', $imgName));
-                    $cleanImg = ltrim($cleanImg, '/');
-
-                    $candidates = [
-                        $cleanImg,
-                        preg_replace('#^images/#i', '', $cleanImg),
-                        preg_replace('#^images/rooms/#i', '', $cleanImg),
-                    ];
-
-                    foreach ($candidates as $candidate) {
-                        $candidate = ltrim($candidate, '/');
-                        if ($candidate === '') continue;
-
-                        if (is_file(__DIR__ . '/../' . $candidate)) {
-                            $imgPath = $candidate;
-                            break;
-                        }
-                        if (is_file(__DIR__ . '/../images/' . $candidate)) {
-                            $imgPath = 'images/' . $candidate;
-                            break;
-                        }
-                        if (is_file(__DIR__ . '/../images/rooms/' . $candidate)) {
-                            $imgPath = 'images/rooms/' . $candidate;
-                            break;
-                        }
-                    }
-                }
-
-                if (!is_file(__DIR__ . '/../' . ltrim($imgPath, '/'))) {
-                    $imgPath = 'images/' . $fallback;
-                }
+if ($imgPath !== '' && strpos($imgPath, 'images/') !== 0) {
+    $imgPath = 'images/' . ltrim($imgPath, '/');
+}
 
         ?>
             <div class="grand-room-card">
                 <!-- Thẻ chứa hình ảnh phòng -->
                 <div class="grand-room-image">
-                    <img src="<?= htmlspecialchars($imgPath, ENT_QUOTES, 'UTF-8') ?>" 
-                         alt="<?= htmlspecialchars($row['tenphong']) ?>"
-                         onerror="this.onerror=null; this.src='images/<?= $fallback ?>';">
+                    <img src="<?= htmlspecialchars($imgPath, ENT_QUOTES, 'UTF-8') ?>"
+     alt="<?= htmlspecialchars($row['tenphong'], ENT_QUOTES, 'UTF-8') ?>">
                     
                     <div class="image-tag-top">★ LUXURY SUITE</div>
                     <div class="image-price-badge">
@@ -173,17 +135,6 @@ $queryError = $result === false ? mysqli_error($conn) : '';
                     <div class="grand-card-footer">
                         <div class="guarantee-text">✓ Đảm bảo giá tốt nhất | Hỗ trợ đặt phòng 24/7</div>
                         <div class="footer-buttons">
-                            <!-- Nút Xem Nhanh Popup -->
-                            <button type="button" class="btn-outline-gold" onclick='openRoomModal(<?= json_encode([
-                                "id" => $row["id"],
-                                "tenphong" => $row["tenphong"],
-                                "gia" => number_format($row["gia"], 0, ",", "."),
-                                "sokhach" => $row["sokhach"],
-                                "dientich" => $row["dientich"],
-                                "mota" => $row["mota"],
-                                "img" => $imgPath
-                            ]) ?>)'>XEM NHANH</button>
-                            
                             <!-- Nút Xem Chi Tiết -->
                             <a href="index.php?page=room_detail&id=<?= $row['id'] ?>" class="btn-solid-gold">XEM CHI TIẾT</a>
                         </div>

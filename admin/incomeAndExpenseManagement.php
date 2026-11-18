@@ -11,29 +11,29 @@ $message = '';
 // =========================================================================
 // TỰ ĐỘNG ĐỒNG BỘ DỮ LIỆU TỪ BẢNG DATPHONG SANG BẢNG THUCHI
 // =========================================================================
-// Lưu ý: Hãy kiểm tra lại tên cột giá tiền (vd: tongtien) và giá trị chuỗi trong cột trangthai/vaitro cho khớp với DB của bạn
 $sql_sync = "
     INSERT INTO thuchi (loaiphieu, sotien, noidung, thoigian, id_taikhoan, id_datphong)
     SELECT 
         'thu' AS loaiphieu,
         dp.tongtien AS sotien,
-        CONCAT('Thu tiền đặt phòng #', dp.id) AS noidung,
-        NOW() AS thoigian,
-        dp.id_taikhoan,
+        CASE 
+            WHEN dp.ten_khach_vang_lai IS NOT NULL AND dp.ten_khach_vang_lai != '' 
+                THEN CONCAT('Thu tiền đặt phòng #', dp.id, ' (Khách vãng lai: ', dp.ten_khach_vang_lai, ')')
+            ELSE CONCAT('Thu tiền đặt phòng #', dp.id)
+        END AS noidung,
+        COALESCE(dp.thoigiandat, NOW()) AS thoigian,
+        COALESCE(NULLIF(dp.id_nhanvien_dat, 0), NULLIF(dp.id_taikhoan, 0)) AS id_taikhoan,
         dp.id AS id_datphong
     FROM datphong dp
-    INNER JOIN taikhoan tk ON dp.id_taikhoan = tk.id
     WHERE NOT EXISTS (
         SELECT 1 FROM thuchi tc WHERE tc.id_datphong = dp.id
     )
-    AND (
-        (tk.vaitro = 'khachhang' AND dp.trangthai = 'Chờ xác nhận')
-        OR 
-        (tk.vaitro IN ('letan', 'admin') AND dp.trangthai IN ('Đã xác nhận', 'Đã nhận phòng'))
-    )
+    AND dp.tongtien > 0
+    AND dp.trangthai NOT IN ('Đã hủy', 'Hủy', 'Từ chối')
 ";
-// Chạy lệnh đồng bộ âm thầm mỗi khi load trang
-mysqli_query($conn, $sql_sync);
+if (!mysqli_query($conn, $sql_sync)) {
+    echo "<div style='color:red; padding:10px;'>Lỗi đồng bộ: " . mysqli_error($conn) . "</div>";
+}
 // =========================================================================
 
 
@@ -120,23 +120,27 @@ if (count($params) > 0) {
 $row_seen = null;
 if (isset($_GET['id'])) {
     $id = (int)$_GET['id'];
-    $stmt_seen = $conn->prepare("SELECT * FROM thuchi WHERE id = ?");
+    $stmt_seen = $conn->prepare("
+        SELECT tc.*, tk.hoten AS ten_nguoi_tao, tk.vaitro AS vaitro_nguoi_tao 
+        FROM thuchi tc 
+        LEFT JOIN taikhoan tk ON tc.id_taikhoan = tk.id 
+        WHERE tc.id = ?
+    ");
     $stmt_seen->bind_param("i", $id);
     $stmt_seen->execute();
-    $result_seen = $stmt_seen->get_result();
-    $row_seen = mysqli_fetch_assoc($result_seen);
+    $row_seen = $stmt_seen->get_result()->fetch_assoc();
 }
 ?>
 <?= $message; ?>
 
-<div class="container-fluid py-4">
-    <div class="d-flex justify-content-between align-items-center mb-4">
+<div class="hh-page">
+    <div class="hh-page-heading">
         <h1>Quản lý thu chi</h1>
-        <button id="btn" class="btn-add">+ Thêm giao dịch</button>
+        <button id="btn" class="hh-btn hh-btn-primary" >+ Thêm giao dịch</button>
     </div>
 
     <!-- Thanh tìm kiếm và bộ lọc (Luồng phụ A2, A3) -->
-    <form method="GET" action="admin.php" class="row g-3 mb-4">
+    <form method="GET" action="admin.php" class="hh-filter-bar">
         <input type="hidden" name="page" value="incomeAndExpenseManagement">
         <div class="col-md-4">
             <input type="text" class="form-control" name="keyword" value="<?= htmlspecialchars($keyword) ?>" placeholder="Tìm theo mã giao dịch hoặc nội dung...">
@@ -149,8 +153,8 @@ if (isset($_GET['id'])) {
             </select>
         </div>
         <div class="col-md-3">
-            <button type="submit" class="btn btn-secondary">Tìm kiếm / Lọc</button>
-            <a href="admin.php?page=incomeAndExpenseManagement" class="btn btn-outline-secondary">Làm mới</a>
+            <button type="submit" class="hh-btn hh-btn-primary">Tìm kiếm / Lọc</button>
+            <a href="admin.php?page=incomeAndExpenseManagement" class="hh-btn hh-btn-light">Làm mới</a>
         </div>
     </form>
 
@@ -199,9 +203,15 @@ if (isset($_GET['id'])) {
     </div>
 
     <!-- Bảng hiển thị danh sách thu chi (Bước 2) -->
-    <div class="card shadow-sm">
-        <div class="card-body">
-            <table class="admin__table table table-bordered table-striped align-middle">
+    <div class="hh-card">
+         <div class="hh-card-heading">
+            <div>
+                <span class="hh-eyebrow">ROOM DIRECTORY</span>
+                <h2>Danh sách thu chi</h2>
+            </div>
+        </div>
+        <div class="hh-table-wrap">
+            <table class="admin__table table hh-table">
                 <thead>
                     <tr>
                         <th>ID</th>
@@ -285,10 +295,15 @@ if (isset($_GET['id'])) {
                 <?= htmlspecialchars($row_seen['thoigian']) ?>
             </p>
 
-            <p>
-                <strong>Mã tài khoản:</strong>
-                <?= htmlspecialchars($row_seen['id_taikhoan']) ?>
-            </p>
+          <p>
+    <strong>Người đặt / Lập phiếu:</strong>
+    <?php if (!empty($row_seen['ten_nguoi_tao'])): ?>
+        <?= htmlspecialchars($row_seen['ten_nguoi_tao']) ?> 
+        (ID: <?= htmlspecialchars($row_seen['id_taikhoan']) ?> - <?= htmlspecialchars($row_seen['vaitro_nguoi_tao']) ?>)
+    <?php else: ?>
+        ID: <?= htmlspecialchars($row_seen['id_taikhoan'] ?? 'Không xác định') ?>
+    <?php endif; ?>
+</p>
             <?php if ($row_seen['loaiphieu'] === 'thu' ): ?>
               <p>
                 <strong>Mã đặt phòng:</strong>
@@ -300,42 +315,26 @@ if (isset($_GET['id'])) {
 </div>
 <?php endif; ?>
     <!-- Phân trang -->
-    <?php if ($total_pages > 1): ?>
-        <div class="pagination mt-3 d-flex justify-content-center">
-            <?php if ($page > 1): ?>
-                <a href="?page=financeManagement&page_num=<?= $page - 1 ?>&keyword=<?= urlencode($keyword) ?>&filter_loai=<?= urlencode($filter_loai) ?>" class="btn btn-outline-primary btn-sm me-1">Trước</a>
-            <?php endif; ?>
-
-            <?php for ($i = 1; $i <= $total_pages; $i++): ?>
-                <a href="?page=financeManagement&page_num=<?= $i ?>&keyword=<?= urlencode($keyword) ?>&filter_loai=<?= urlencode($filter_loai) ?>" class="btn btn-sm <?= ($page == $i) ? 'btn-primary' : 'btn-outline-primary' ?> me-1"><?= $i ?></a>
-            <?php endfor; ?>
-
-            <?php if ($page < $total_pages): ?>
-                <a href="?page=financeManagement&page_num=<?= $page + 1 ?>&keyword=<?= urlencode($keyword) ?>&filter_loai=<?= urlencode($filter_loai) ?>" class="btn btn-outline-primary btn-sm">Sau</a>
-            <?php endif; ?>
-        </div>
-    <?php endif; ?>
-</div> 
-
+   
 <div class="pagination">
 
-    <?php if ($page > 1) { ?>
-        <a href="?page=incomeAndExpenseManagement&page_num=<?= $page - 1 ?>">
-            Trước
-        </a>
-    <?php } ?>
+  <?php if ($total_pages > 1): ?>
+    <div class="pagination">
+        <?php if ($page > 1): ?>
+            <a href="?page=incomeAndExpenseManagement&page_num=<?= $page - 1 ?>&keyword=<?= urlencode($keyword) ?>&filter_loai=<?= urlencode($filter_loai) ?>"> &laquo;</a>
+        <?php endif; ?>
 
-    <?php for ($i = 1; $i <= $total_pages; $i++) { ?>
-        <a href="?page=incomeAndExpenseManagement&page_num=<?= $i ?>"
-           class="<?= ($page == $i) ? 'active' : '' ?>">
-            <?= $i ?>
-        </a>
-    <?php } ?>
+        <?php for ($i = 1; $i <= $total_pages; $i++): ?>
+            <a href="?page=incomeAndExpenseManagement&page_num=<?= $i ?>&keyword=<?= urlencode($keyword) ?>&filter_loai=<?= urlencode($filter_loai) ?>"
+               class="<?= ($page == $i) ? 'active' : '' ?>">
+                <?= $i ?>
+            </a>
+        <?php endfor; ?>
 
-    <?php if ($page < $total_pages) { ?>
-        <a href="?page=incomeAndExpenseManagement&page_num=<?= $page + 1 ?>">
-            Sau
-        </a>
-    <?php } ?>
+        <?php if ($page < $total_pages): ?>
+            <a href="?page=incomeAndExpenseManagement&page_num=<?= $page + 1 ?>&keyword=<?= urlencode($keyword) ?>&filter_loai=<?= urlencode($filter_loai) ?>"> &raquo;</a>
+        <?php endif; ?>
+    </div>
+<?php endif; ?>
 
 </div>

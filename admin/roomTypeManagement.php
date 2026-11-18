@@ -13,10 +13,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     $gia          = trim($_POST['gia'] ?? '');
     $dientich     = trim($_POST['dientich'] ?? '');
 
+    // Đếm số file được chọn
+    $files = $_FILES['anhphong'] ?? null;
+    $fileCount = (!empty($files['name'][0])) ? count($files['name']) : 0;
+
     if ($tenloaiphong === '' || $mota === '' || $sokhach === '' || $gia === '' || $dientich === '') {
         $message = '<script>alert("Vui lòng nhập đầy đủ thông tin loại phòng.");</script>';
-    } elseif (!isset($_FILES['anhphong']) || $_FILES['anhphong']['error'] !== UPLOAD_ERR_OK) {
-        $message = '<script>alert("Vui lòng chọn ảnh phòng hợp lệ.");</script>';
+    } elseif ($fileCount === 0) {
+        $message = '<script>alert("Vui lòng chọn ít nhất 1 ảnh phòng.");</script>';
+    } elseif ($fileCount > 4) {
+        $message = '<script>alert("Chỉ được tải lên tối đa 4 ảnh cho một loại phòng!");</script>';
     } else {
         // Kiểm tra xem tên loại phòng đã tồn tại chưa
         $check = $conn->prepare("SELECT id FROM loaiphong WHERE tenphong = ? LIMIT 1");
@@ -27,37 +33,55 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         if ($exists) {
             $message = '<script>alert("Tên loại phòng đã tồn tại!");</script>';
         } else {
-            // Kiểm tra định dạng ảnh
             $allowed = ['jpg', 'jpeg', 'png', 'webp'];
-            $extension = strtolower(pathinfo($_FILES['anhphong']['name'], PATHINFO_EXTENSION));
+            $uploadDir = __DIR__ . '/../images/';
+            if (!is_dir($uploadDir)) {
+                mkdir($uploadDir, 0755, true);
+            }
 
-            if (!in_array($extension, $allowed)) {
-                $message = '<script>alert("Chỉ chấp nhận ảnh JPG, JPEG, PNG, WEBP!");</script>';
-            } elseif ($_FILES['anhphong']['size'] > 5 * 1024 * 1024) { // 5MB
-                $message = '<script>alert("Ảnh không được vượt quá 5MB!");</script>';
+            $uploadedPaths = [];
+            $uploadError = '';
+
+            // Bước A: Kiểm tra toàn bộ file trước khi lưu để đảm bảo không file nào bị lỗi
+            for ($i = 0; $i < $fileCount; $i++) {
+                if ($files['error'][$i] !== UPLOAD_ERR_OK) {
+                    $uploadError = "Có lỗi xảy ra khi tải lên ảnh thứ " . ($i + 1) . ".";
+                    break;
+                }
+                $ext = strtolower(pathinfo($files['name'][$i], PATHINFO_EXTENSION));
+                if (!in_array($ext, $allowed)) {
+                    $uploadError = "Ảnh thứ " . ($i + 1) . " không đúng định dạng (chỉ nhận JPG, JPEG, PNG, WEBP)!";
+                    break;
+                }
+                if ($files['size'][$i] > 5 * 1024 * 1024) {
+                    $uploadError = "Ảnh thứ " . ($i + 1) . " vượt quá dung lượng cho phép (5MB)!";
+                    break;
+                }
+            }
+
+            // Bước B: Nếu tất cả đều hợp lệ thì tiến hành lưu file
+            if ($uploadError !== '') {
+                $message = '<script>alert("' . $uploadError . '");</script>';
             } else {
-                // Tạo tên ảnh duy nhất
-                $newName = uniqid('phong_', true) . '.' . $extension;
+                for ($i = 0; $i < $fileCount; $i++) {
+                    $ext = strtolower(pathinfo($files['name'][$i], PATHINFO_EXTENSION));
+                    $newName = uniqid('phong_', true) . '.' . $ext;
+                    $uploadPath = $uploadDir . $newName;
 
-                // Thư mục lưu ảnh
-                $uploadDir = __DIR__ . '/../images/';
-
-                // Tạo thư mục nếu chưa tồn tại
-                if (!is_dir($uploadDir)) {
-                    mkdir($uploadDir, 0755, true);
+                    if (move_uploaded_file($files['tmp_name'][$i], $uploadPath)) {
+                        $uploadedPaths[] = 'images/' . $newName;
+                    }
                 }
 
-                $uploadPath = $uploadDir . $newName;
-
-                if (move_uploaded_file($_FILES['anhphong']['tmp_name'], $uploadPath)) {
-                    $anhphong = 'images/' . $newName;
+                if (count($uploadedPaths) > 0) {
+                    // Gộp các đường dẫn thành chuỗi: "images/phong_1.jpg,images/phong_2.jpg"
+                    $anhphong = implode(',', $uploadedPaths);
                     $status = 'hoatdong';
 
                     $stmt = $conn->prepare("INSERT INTO loaiphong(tenphong, mota, sokhach, gia, dientich, trangthai, anhphong) VALUES(?, ?, ?, ?, ?, ?, ?)");
                     $stmt->bind_param("sssssss", $tenloaiphong, $mota, $sokhach, $gia, $dientich, $status, $anhphong);
 
                     if ($stmt->execute()) {
-                        // Tải lại trang để cập nhật danh sách ngay lập tức
                         echo "<script>alert('Thêm loại phòng mới thành công!'); window.location.href=window.location.href;</script>";
                         exit;
                     } else {
@@ -216,10 +240,10 @@ $is_filtering = ($keyword !== '' || $so_khach !== '' || $gia_max !== '' || $dien
                     <input class="form-control" type="text" name="dientich" placeholder="Nhập diện tích">
                 </div>
 
-                <div class="form-group">
-                    <label>Ảnh phòng *</label>
-                    <input class="form-control" type="file" name="anhphong" required>
-                </div>
+               <div class="form-group">
+    <label>Ảnh phòng * (Chọn tối đa 4 ảnh)</label>
+    <input class="form-control" type="file" name="anhphong[]" id="anhphongInput" accept="image/*" multiple required>
+</div>
 
                 <div class="popup-actions">
                     <button type="button" class="btn-cancel" id="btnClose">Hủy</button>
@@ -298,11 +322,35 @@ $is_filtering = ($keyword !== '' || $so_khach !== '' || $gia_max !== '' || $dien
                         <td><?= htmlspecialchars($row['sokhach'] ?? '') ?></td>
                         <td><?= htmlspecialchars($row['gia'] ?? '') ?></td>
                         <td><?= htmlspecialchars($row['dientich'] ?? '') ?></td>
-                        <td>
-                            <?php if (!empty($row['anhphong'])): ?>
-                                <img src="<?= htmlspecialchars($row['anhphong']) ?>" alt="Ảnh phòng" style="width: 100px; height: auto;">
-                            <?php endif; ?>
-                        </td>
+                        <td style="width: 1%; white-space: nowrap; text-align: center;">
+    <?php
+    $dsAnh = !empty($row['anhphong']) ? array_filter(array_map('trim', explode(',', $row['anhphong']))) : [];
+    $anhDauTien = $dsAnh[0] ?? '';
+
+    if ($anhDauTien !== ''):
+        // Chuẩn hóa bỏ dấu / ở đầu nếu có, và đảm bảo bắt đầu bằng images/
+        $anhDauTien = ltrim($anhDauTien, '/');
+        if (strpos($anhDauTien, 'images/') !== 0) {
+            $anhDauTien = 'images/' . $anhDauTien;
+        }
+        $soAnhConLai = count($dsAnh) - 1;
+    ?>
+        <div style="position: relative; display: inline-block; width: 65px; height: 45px;">
+            <!-- Thêm ../ để lùi từ thư mục admin/ ra thư mục gốc chứa images/ -->
+            <img src="../<?= htmlspecialchars($anhDauTien, ENT_QUOTES, 'UTF-8') ?>"
+                 alt="Ảnh phòng"
+                 style="width: 100%; height: 100%; object-fit: cover; border-radius: 6px; border: 1px solid #e2e8f0; display: block;">
+            
+            <?php if ($soAnhConLai > 0): ?>
+                <span style="position: absolute; bottom: 2px; right: 2px; background: rgba(15, 23, 42, 0.78); color: #fff; font-size: 10px; font-weight: 600; padding: 1px 5px; border-radius: 4px; line-height: 1.2;">
+                    +<?= $soAnhConLai ?>
+                </span>
+            <?php endif; ?>
+        </div>
+    <?php else: ?>
+        <span style="color: #94a3b8; font-size: 12px; font-style: italic;">Chưa có ảnh</span>
+    <?php endif; ?>
+</td>
                         <td><span class="hh-status hh-status-<?= $row['trangthai'] === 'hoatdong' ? 'green' : 'red'  ?>"><?= htmlspecialchars($row['trangthai'] ?? '') ?></span></td>
                         <td>
                             <?php if (($row['trangthai'] ?? '') === 'baotri'): ?>
@@ -329,7 +377,7 @@ $is_filtering = ($keyword !== '' || $so_khach !== '' || $gia_max !== '' || $dien
 <div class="pagination">
     <?php if ($page > 1) { ?>
         <a href="?page=roomTypeManagement&page_num=<?= $page - 1 ?>">
-            Trước
+            &laquo;
         </a>
     <?php } ?>
 
@@ -342,7 +390,15 @@ $is_filtering = ($keyword !== '' || $so_khach !== '' || $gia_max !== '' || $dien
 
     <?php if ($page < $total_pages) { ?>
         <a href="?page=roomTypeManagement&page_num=<?= $page + 1 ?>">
-            Sau
+            &raquo;
         </a>
     <?php } ?>
 </div>
+<script>
+document.getElementById('anhphongInput').addEventListener('change', function() {
+    if (this.files.length > 4) {
+        alert('Bạn chỉ được chọn tối đa 4 ảnh!');
+        this.value = ''; // Xóa lựa chọn để chọn lại
+    }
+});
+</script>

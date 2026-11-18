@@ -5,71 +5,86 @@ require_once 'check_permission.php';
 checkRole(['admin', 'letan']);
 $message = '';
 
-// 1. Xử lý lưu form POST trước khi SELECT dữ liệu
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'them_nguoi_dung') {
+// 1. Xử lý lưu form POST (Thêm mới hoặc Cập nhật người dùng)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
+    $action  = $_POST['action'];
     $hoten   = trim($_POST['hoten'] ?? '');
     $email   = trim($_POST['email'] ?? '');
-    $matkhau = $_POST['matkhau'] ?? '';
     $sdt     = trim($_POST['sdt'] ?? '');
     $diachi  = trim($_POST['diachi'] ?? '');
 
-    if ($hoten === '' || $email === '' || $matkhau === '') {
-        $message = '<script>alert("Vui lòng nhập đầy đủ họ tên, email và mật khẩu.");</script>';
-    } else {
-        // Kiểm tra xem email hoặc họ tên đã tồn tại chưa
-        $check = $conn->prepare("SELECT id FROM taikhoan WHERE email = ? OR hoten = ? LIMIT 1");
-        $check->bind_param("ss", $email, $hoten);
-        $check->execute();
-        $exists = $check->get_result()->fetch_assoc();
+    if ($action === 'them_nguoi_dung') {
+        $matkhau = $_POST['matkhau'] ?? '';
 
-        if ($exists) {
-            $message = '<script>alert("Email hoặc tên người dùng đã tồn tại!");</script>';
+        if ($hoten === '' || $email === '' || $matkhau === '') {
+            $message = '<script>alert("Vui lòng nhập đầy đủ họ tên, email và mật khẩu.");</script>';
         } else {
-            $hash   = password_hash($matkhau, PASSWORD_DEFAULT);
-            $role   = 'khachhang';
-            $status = 'hoatdong';
+            $check = $conn->prepare("SELECT id FROM taikhoan WHERE email = ? OR hoten = ? LIMIT 1");
+            $check->bind_param("ss", $email, $hoten);
+            $check->execute();
+            $exists = $check->get_result()->fetch_assoc();
 
-            $stmt = $conn->prepare("INSERT INTO taikhoan(hoten, matkhau, sdt, diachi, email, ngaytao, trangthai, vaitro) VALUES(?, ?, ?, ?, ?, NOW(), ?, ?)");
-            $stmt->bind_param("sssssss", $hoten, $hash, $sdt, $diachi, $email, $status, $role);
-
-            if ($stmt->execute()) {
-                // Tải lại trang để cập nhật danh sách ngay lập tức
-                echo "<script>alert('Thêm người dùng mới thành công!'); window.location.href=window.location.href;</script>";
-                exit;
+            if ($exists) {
+                $message = '<script>alert("Email hoặc tên người dùng đã tồn tại!");</script>';
             } else {
-                $message = '<script>alert("Lỗi SQL: ' . addslashes($stmt->error) . '");</script>';
+                $hash   = password_hash($matkhau, PASSWORD_DEFAULT);
+                $role   = 'khachhang';
+                $status = 'hoatdong';
+
+                $stmt = $conn->prepare("INSERT INTO taikhoan(hoten, matkhau, sdt, diachi, email, ngaytao, trangthai, vaitro) VALUES(?, ?, ?, ?, ?, NOW(), ?, ?)");
+                $stmt->bind_param("sssssss", $hoten, $hash, $sdt, $diachi, $email, $status, $role);
+
+                if ($stmt->execute()) {
+                    echo "<script>alert('Thêm người dùng mới thành công!'); window.location.href='admin.php?page=userManagement';</script>";
+                    exit;
+                } else {
+                    $message = '<script>alert("Lỗi SQL: ' . addslashes($stmt->error) . '");</script>';
+                }
+            }
+        }
+    } elseif ($action === 'sua_nguoi_dung') {
+        $id = (int)($_POST['id'] ?? 0);
+
+        if ($id <= 0 || $hoten === '' || $email === '') {
+            $message = '<script>alert("Vui lòng nhập đầy đủ họ tên và email.");</script>';
+        } else {
+            // Kiểm tra trùng email hoặc họ tên với tài khoản khác
+            $check = $conn->prepare("SELECT id FROM taikhoan WHERE (email = ? OR hoten = ?) AND id != ? LIMIT 1");
+            $check->bind_param("ssi", $email, $hoten, $id);
+            $check->execute();
+            $exists = $check->get_result()->fetch_assoc();
+
+            if ($exists) {
+                $message = '<script>alert("Email hoặc tên người dùng đã được sử dụng bởi tài khoản khác!");</script>';
+            } else {
+                // Chỉ cập nhật thông tin cơ bản, không đụng đến mật khẩu
+                $stmt = $conn->prepare("UPDATE taikhoan SET hoten = ?, email = ?, sdt = ?, diachi = ? WHERE id = ? AND vaitro = 'khachhang'");
+                $stmt->bind_param("ssssi", $hoten, $email, $sdt, $diachi, $id);
+
+                if ($stmt->execute()) {
+                    echo "<script>alert('Cập nhật thông tin khách hàng thành công!'); window.location.href='admin.php?page=userManagement';</script>";
+                    exit;
+                } else {
+                    $message = '<script>alert("Lỗi SQL: ' . addslashes($stmt->error) . '");</script>';
+                }
             }
         }
     }
 }
 
-// 2. Truy vấn danh sách hiển thị ra bảng
-// Số tài khoản hiển thị mỗi trang
-$limit = 10;
-
-// Lấy số trang hiện tại từ URL
-$page = isset($_GET['page_num']) ? (int)$_GET['page_num'] : 1;
-
-// Không cho phép trang nhỏ hơn 1
-if ($page < 1) {
-    $page = 1;
+// Lấy thông tin khách hàng nếu đang bấm nút "Sửa"
+$editUser = null;
+if (isset($_GET['edit_id'])) {
+    $edit_id = (int)$_GET['edit_id'];
+    if ($edit_id > 0) {
+        $stmt_edit = $conn->prepare("SELECT id, hoten, email, sdt, diachi FROM taikhoan WHERE id = ? AND vaitro = 'khachhang' LIMIT 1");
+        $stmt_edit->bind_param("i", $edit_id);
+        $stmt_edit->execute();
+        $editUser = $stmt_edit->get_result()->fetch_assoc();
+    }
 }
 
-// Xác định vị trí bắt đầu lấy dữ liệu
-$start = ($page - 1) * $limit;
-$sql_count = "SELECT COUNT(*) AS total FROM taikhoan WHERE vaitro = 'khachhang'";
-
-$result_count = mysqli_query($conn, $sql_count);
-$row_count = mysqli_fetch_assoc($result_count);
-
-$total_records = $row_count['total'];
-
-// Tính tổng số trang
-$total_pages = ceil($total_records / $limit);
-$sql = "SELECT * FROM taikhoan WHERE vaitro = 'khachhang' LIMIT $start, $limit";
-$result = mysqli_query($conn, $sql);
-
-// Thống kê tổng số khách hàng, khách hàng hoạt động và khách hàng bị khóa
+// 2. Thống kê tổng số khách hàng, hoạt động và bị khóa
 $countResult = $conn->query("
     SELECT
       COUNT(*) total,
@@ -79,43 +94,54 @@ $countResult = $conn->query("
     WHERE vaitro = 'khachhang'
 ");
 $stats = $countResult->fetch_assoc();
-// 3. Xử lý tìm kiếm
 
-// Lấy từ khóa từ ô input có name="q"
+// 3. Xử lý tìm kiếm + phân trang
+$limit = 10;
+$page = isset($_GET['page_num']) ? (int)$_GET['page_num'] : 1;
+if ($page < 1) {
+    $page = 1;
+}
+$start = ($page - 1) * $limit;
+
 $keyword = isset($_GET['q']) ? trim($_GET['q']) : '';
-
-// Điều kiện mặc định (Ví dụ: chỉ lấy tài khoản có vai trò là khách hàng)
-$where_clauses = ["vaitro = 'khachhang'"]; 
+$where_clauses = ["vaitro = 'khachhang'"];
 $params = [];
 $types = "";
 
-// Nếu người dùng có nhập từ khóa tìm kiếm
 if ($keyword !== '') {
-    // Lưu ý: Sửa lại tên 3 cột (hoten, email, sdt) cho khớp với database của bạn
     $where_clauses[] = "(hoten LIKE ? OR email LIKE ? OR sdt LIKE ?)";
     $search_term = "%$keyword%";
-    
-    $params[] = $search_term;
-    $params[] = $search_term;
-    $params[] = $search_term;
-    $types .= "sss"; // 3 tham số kiểu chuỗi (string)
+    $params = [$search_term, $search_term, $search_term];
+    $types = "sss";
 }
 
-$sql_where = count($where_clauses) > 0 ? " WHERE " . implode(" AND ", $where_clauses) : "";
+$sql_where = " WHERE " . implode(" AND ", $where_clauses);
 
-// Truy vấn danh sách khách hàng (Thay `taikhoan` bằng tên bảng của bạn nếu khác)
-$sql = "SELECT * FROM taikhoan" . $sql_where . " ORDER BY id DESC";
-
-if (count($params) > 0) {
-    $stmt = $conn->prepare($sql);
-    $stmt->bind_param($types, ...$params);
-    $stmt->execute();
-    $result = $stmt->get_result();
+// Đếm tổng số bản ghi để chia trang
+$sql_count = "SELECT COUNT(*) AS total FROM taikhoan" . $sql_where;
+if (!empty($params)) {
+    $stmt_count = $conn->prepare($sql_count);
+    $stmt_count->bind_param($types, ...$params);
+    $stmt_count->execute();
+    $total_records = (int)$stmt_count->get_result()->fetch_assoc()['total'];
 } else {
-    $result = mysqli_query($conn, $sql);
+    $total_records = (int)$conn->query($sql_count)->fetch_assoc()['total'];
 }
-?>
 
+$total_pages = max(1, (int)ceil($total_records / $limit));
+
+// Truy vấn danh sách khách hàng theo trang
+$sql = "SELECT * FROM taikhoan" . $sql_where . " ORDER BY id DESC LIMIT ?, ?";
+$params_page = $params;
+$params_page[] = $start;
+$params_page[] = $limit;
+$types_page = $types . "ii";
+
+$stmt = $conn->prepare($sql);
+$stmt->bind_param($types_page, ...$params_page);
+$stmt->execute();
+$result = $stmt->get_result();
+?>
 
 <?php echo $message; ?>
 
@@ -126,66 +152,74 @@ if (count($params) > 0) {
             <h1>Quản lý người dùng</h1>
             <p>Theo dõi tình trạng và thông tin từng người dùng trong khách sạn.</p>
         </div>
-        <button class="hh-btn hh-btn-primary" id="btn" class="btn-add">+ Thêm người mới</button>
     </div>
+
     <div class="hh-stat-grid">
         <div class="hh-stat-card"><span>Tổng số khách hàng</span><strong><?= (int)$stats['total'] ?></strong><small>Toàn hệ thống</small></div>
         <div class="hh-stat-card"><span>Khách hàng hoạt động</span><strong><?= (int)$stats['active'] ?></strong><small>Đang hoạt động</small></div>
         <div class="hh-stat-card"><span>Khách hàng bị khóa</span><strong><?= (int)$stats['blocked'] ?></strong><small>Đang bị khóa</small></div>
     </div>
 
+    <!-- Form Thêm / Cập nhật thông tin người dùng -->
+    <section class="hh-card" id="userForm">
+        <div class="hh-card-heading">
+            <div>
+                <span class="hh-eyebrow">USER INFORMATION</span>
+                <h2><?= $editUser ? 'Cập nhật thông tin khách hàng' : 'Thêm người dùng mới' ?></h2>
+            </div>
+        </div>
 
-    <!-- Modal Popup Form -->
-    <div id="popup">
-        <div class="popup-content">
-            <div class="popup-header">
-                <h3>Thêm người dùng mới</h3>
-                <button type="button" class="close-btn" id="btnCloseX">&times;</button>
+        <form method="post" class="hh-form">
+            <input type="hidden" name="action" value="<?= $editUser ? 'sua_nguoi_dung' : 'them_nguoi_dung' ?>">
+            <?php if ($editUser): ?>
+                <input type="hidden" name="id" value="<?= (int)$editUser['id'] ?>">
+            <?php endif; ?>
+
+            <div class="hh-form-grid">
+                <div class="hh-field">
+                    <label>Họ và tên</label>
+                    <input type="text" name="hoten" required value="<?= htmlspecialchars($editUser['hoten'] ?? ($_POST['hoten'] ?? '')) ?>">
+                </div>
+                <div class="hh-field">
+                    <label>Email</label>
+                    <input type="email" name="email" required value="<?= htmlspecialchars($editUser['email'] ?? ($_POST['email'] ?? '')) ?>">
+                </div>
+
+                <!-- Chỉ hiển thị ô mật khẩu khi Thêm mới -->
+                <?php if (!$editUser): ?>
+                    <div class="hh-field">
+                        <label>Mật khẩu</label>
+                        <input type="password" name="matkhau" required>
+                    </div>
+                <?php endif; ?>
+
+                <div class="hh-field">
+                    <label>Số điện thoại</label>
+                    <input type="text" name="sdt" value="<?= htmlspecialchars($editUser['sdt'] ?? ($_POST['sdt'] ?? '')) ?>">
+                </div>
+                <div class="hh-field hh-field-full">
+                    <label>Địa chỉ</label>
+                    <input type="text" name="diachi" value="<?= htmlspecialchars($editUser['diachi'] ?? ($_POST['diachi'] ?? '')) ?>">
+                </div>
             </div>
 
-            <form method="post">
-                <input type="hidden" name="action" value="them_nguoi_dung">
+            <div class="hh-form-actions">
+                <button class="hh-btn hh-btn-primary" type="submit"><?= $editUser ? 'Lưu cập nhật' : 'Thêm người dùng' ?></button>
+                <?php if ($editUser): ?>
+                    <a class="hh-btn hh-btn-light" href="admin.php?page=userManagement">Hủy chỉnh sửa</a>
+                <?php endif; ?>
+            </div>
+        </form>
+    </section>
 
-                <div class="form-group">
-                    <label>Họ và tên *</label>
-                    <input class="form-control" type="text" name="hoten" required placeholder="Nhập họ và tên">
-                </div>
-
-                <div class="form-group">
-                    <label>Email *</label>
-                    <input class="form-control" type="email" name="email" required placeholder="example@gmail.com">
-                </div>
-
-                <div class="form-group">
-                    <label>Mật khẩu *</label>
-                    <input class="form-control" type="password" name="matkhau" required minlength="6" placeholder="Tối thiểu 6 ký tự">
-                </div>
-
-                <div class="form-group">
-                    <label>Số điện thoại</label>
-                    <input class="form-control" type="text" name="sdt" placeholder="Nhập số điện thoại">
-                </div>
-
-                <div class="form-group">
-                    <label>Địa chỉ</label>
-                    <input class="form-control" type="text" name="diachi" placeholder="Nhập địa chỉ">
-                </div>
-
-                <div class="popup-actions">
-                    <button type="button" class="btn-cancel" id="btnClose">Hủy</button>
-                    <button type="submit" class="btn-submit">Lưu lại</button>
-                </div>
-            </form>
-        </div>
-    </div>
-    <section>
+    <!-- Danh sách khách hàng -->
+    <section class="hh-card">
         <div class="hh-card-heading">
             <div>
                 <h2>Danh sách khách hàng</h2>
             </div>
         </div>
         <form method="GET" action="admin.php" class="hh-filter-bar">
-            <!-- Giữ lại tên page hiện tại trên URL để không bị đá ra trang chủ khi submit -->
             <?php if (isset($_GET['page'])): ?>
                 <input type="hidden" name="page" value="<?= htmlspecialchars($_GET['page']) ?>">
             <?php endif; ?>
@@ -197,11 +231,11 @@ if (count($params) > 0) {
 
             <button type="submit" class="hh-btn hh-btn-primary">Lọc dữ liệu</button>
 
-            <!-- Nút xóa bộ lọc, chỉ hiện khi đang có từ khóa tìm kiếm -->
             <?php if ($keyword !== ''): ?>
                 <a href="admin.php<?= isset($_GET['page']) ? '?page=' . urlencode($_GET['page']) : '' ?>" class="hh-btn">Đặt lại</a>
             <?php endif; ?>
         </form>
+
         <div class="hh-table-wrap">
             <table class="hh-table">
                 <thead>
@@ -217,7 +251,7 @@ if (count($params) > 0) {
                     </tr>
                 </thead>
                 <tbody>
-                    <?php while ($row = mysqli_fetch_assoc($result)): ?>
+                    <?php while ($row = $result->fetch_assoc()): ?>
                         <tr>
                             <td><?= htmlspecialchars($row['id'] ?? '') ?></td>
                             <td><?= htmlspecialchars($row['hoten'] ?? '') ?></td>
@@ -225,8 +259,17 @@ if (count($params) > 0) {
                             <td><?= htmlspecialchars($row['diachi'] ?? '') ?></td>
                             <td><?= htmlspecialchars($row['email'] ?? '') ?></td>
                             <td><?= htmlspecialchars($row['ngaytao'] ?? '') ?></td>
-                            <td><span class="hh-status hh-status-<?= $row['trangthai'] === 'hoatdong' ? 'green' : ($row['trangthai'] === 'khoa' ? 'red' : 'gold') ?>"><?= htmlspecialchars($row['trangthai'] ?? '') ?></span></td>
                             <td>
+                                <span class="hh-status hh-status-<?= $row['trangthai'] === 'hoatdong' ? 'green' : ($row['trangthai'] === 'khoa' ? 'red' : 'gold') ?>">
+                                    <?= htmlspecialchars($row['trangthai'] ?? '') ?>
+                                </span>
+                            </td>
+                            <td style="display: flex; gap: 6px; flex-wrap: wrap;">
+                                <a href="?page=userManagement&edit_id=<?= (int)$row['id'] ?>#userForm"
+                                    style="background: #007bff; color: white; padding: 5px 10px; text-decoration: none; border-radius: 3px;">
+                                    Sửa
+                                </a>
+
                                 <?php if (($row['trangthai'] ?? '') === 'khoa'): ?>
                                     <a href="process_blockUser.php?id=<?= $row['id'] ?>&trangthai=hoatdong"
                                         onclick="return confirm('Bạn có chắc chắn muốn MỞ KHÓA tài khoản này?')"
@@ -247,29 +290,27 @@ if (count($params) > 0) {
             </table>
         </div>
     </section>
-    <!-- Bảng danh sách người dùng -->
-
 </div>
 
+<!-- Phân trang luôn hiển thị -->
+<?php $query_q = ($keyword !== '') ? '&q=' . urlencode($keyword) : ''; ?>
 <div class="pagination">
-
     <?php if ($page > 1) { ?>
-        <a href="?page=userManagement&page_num=<?= $page - 1 ?>">
-            Trước
+        <a href="?page=userManagement&page_num=<?= $page - 1 ?><?= $query_q ?>">
+           &laquo;
         </a>
     <?php } ?>
 
     <?php for ($i = 1; $i <= $total_pages; $i++) { ?>
-        <a href="?page=userManagement&page_num=<?= $i ?>"
+        <a href="?page=userManagement&page_num=<?= $i ?><?= $query_q ?>"
             class="<?= ($page == $i) ? 'active' : '' ?>">
             <?= $i ?>
         </a>
     <?php } ?>
 
     <?php if ($page < $total_pages) { ?>
-        <a href="?page=userManagement&page_num=<?= $page + 1 ?>">
-            Sau
+        <a href="?page=userManagement&page_num=<?= $page + 1 ?><?= $query_q ?>">
+           &raquo;
         </a>
     <?php } ?>
-
 </div>

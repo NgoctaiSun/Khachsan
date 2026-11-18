@@ -17,7 +17,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $stmt_save = $conn->prepare("INSERT INTO khuyenmai (id_loaiphong, dem, phantramgiamgia, trangthai) VALUES (?, ?, ?, 'dangapdung')");
         $stmt_save->bind_param("iii", $id_loaiphong, $dem, $phantramgiamgia);
         $stmt_save->execute();
-        
+
         header("Location: admin.php?page=promotionManagement&msg=added");
         exit();
     }
@@ -143,8 +143,8 @@ while ($t = $typeResult->fetch_assoc()) $types[] = $t;
         </div>
         <button class="hh-btn hh-btn-primary" id="btn" class="btn-add">+ Thêm khuyến mãi mới</button>
     </div>
-    
-       <div class="hh-stat-grid">
+
+    <div class="hh-stat-grid">
         <div class="hh-stat-card"><span>Tổng số khuyến mãi</span><strong><?= (int)$stats['total'] ?></strong><small>Toàn hệ thống</small></div>
         <div class="hh-stat-card"><span>Khuyến mãi đang hoạt động</span><strong><?= (int)$stats['active'] ?></strong><small>Đang hoạt động</small></div>
         <div class="hh-stat-card"><span>Khuyến mãi đã tạm ngưng</span><strong><?= (int)$stats['blocked'] ?></strong><small>Đã tạm ngưng</small></div>
@@ -162,11 +162,11 @@ while ($t = $typeResult->fetch_assoc()) $types[] = $t;
 
                 <div class="form-group">
                     <label>Loại phòng *</label>
-                       <select name="id_loaiphong" class="form-control" required >
+                    <select name="id_loaiphong" class="form-control" required>
                         <option value="">-- Chọn loại phòng --</option>
                         <?php foreach ($types as $t): ?>
                             <option value="<?= (int)$t['id'] ?>"
-                                <?= isset($editRoom['id_loaiphong']) && (int)$editRoom['id_loaiphong']===(int)$t['id']?'selected':'' ?>>
+                                <?= isset($editRoom['id_loaiphong']) && (int)$editRoom['id_loaiphong'] === (int)$t['id'] ? 'selected' : '' ?>>
                                 <?= htmlspecialchars($t['tenphong']) ?>
                             </option>
                         <?php endforeach; ?>
@@ -192,45 +192,46 @@ while ($t = $typeResult->fetch_assoc()) $types[] = $t;
     </div>
 
     <!-- Bảng danh sách người dùng -->
-       <div class="hh-card-heading">
+    <section class="hh-card">
+    <div class="hh-card-heading">
         <h2>Danh sách khuyến mãi</h2>
     </div>
     <form method="GET" action="admin.php" class="hh-filter-bar">
-    <!-- Giữ lại tên page hiện tại trên URL để không bị đá ra trang chủ khi submit -->
-    <?php if (isset($_GET['page'])): ?>
-        <input type="hidden" name="page" value="<?= htmlspecialchars($_GET['page']) ?>">
-    <?php endif; ?>
+        <!-- Giữ lại tên page hiện tại trên URL để không bị đá ra trang chủ khi submit -->
+        <?php if (isset($_GET['page'])): ?>
+            <input type="hidden" name="page" value="<?= htmlspecialchars($_GET['page']) ?>">
+        <?php endif; ?>
 
-    <!-- Ô nhập tên loại phòng -->
-    <input type="text"
-        name="q"
-        placeholder="Nhập tên loại phòng..."
-        value="<?= htmlspecialchars($keyword) ?>">
+        <!-- Ô nhập tên loại phòng -->
+        <input type="text"
+            name="q"
+            placeholder="Nhập tên loại phòng..."
+            value="<?= htmlspecialchars($keyword) ?>">
 
-    <!-- Ô nhập số đêm -->
-    <input type="number"
-        name="nights"
-        min="1"
-        placeholder="Số đêm (VD: 2)"
-        value="<?= htmlspecialchars((string)$nights) ?>"
-        style="width: 140px;">
+        <!-- Ô nhập số đêm -->
+        <input type="number"
+            name="nights"
+            min="1"
+            placeholder="Số đêm (VD: 2)"
+            value="<?= htmlspecialchars((string)$nights) ?>"
+            style="width: 140px;">
 
-    <!-- Ô nhập phần trăm giảm giá -->
-    <input type="number"
-        name="discount"
-        min="1"
-        max="100"
-        placeholder="% giảm (VD: 15)"
-        value="<?= htmlspecialchars((string)$discount) ?>"
-        style="width: 150px;">
+        <!-- Ô nhập phần trăm giảm giá -->
+        <input type="number"
+            name="discount"
+            min="1"
+            max="100"
+            placeholder="% giảm (VD: 15)"
+            value="<?= htmlspecialchars((string)$discount) ?>"
+            style="width: 150px;">
 
-    <button type="submit" class="hh-btn hh-btn-primary">Lọc dữ liệu</button>
+        <button type="submit" class="hh-btn hh-btn-primary">Lọc dữ liệu</button>
 
-    <!-- Nút xóa bộ lọc: hiện khi có ít nhất 1 tiêu chí đang được lọc -->
-    <?php if ($keyword !== '' || $nights !== '' || $discount !== ''): ?>
-        <a href="admin.php<?= isset($_GET['page']) ? '?page=' . urlencode($_GET['page']) : '' ?>" class="hh-btn">Đặt lại</a>
-    <?php endif; ?>
-</form>
+        <!-- Nút xóa bộ lọc: hiện khi có ít nhất 1 tiêu chí đang được lọc -->
+        <?php if ($keyword !== '' || $nights !== '' || $discount !== ''): ?>
+            <a href="admin.php<?= isset($_GET['page']) ? '?page=' . urlencode($_GET['page']) : '' ?>" class="hh-btn">Đặt lại</a>
+        <?php endif; ?>
+    </form>
     <div class="hh-table-wrap">
         <table class="hh-table">
             <thead>
@@ -272,11 +273,13 @@ while ($t = $typeResult->fetch_assoc()) $types[] = $t;
         </table>
     </div>
 </div>
+    </section>
+
 <div class="pagination">
 
     <?php if ($page > 1) { ?>
         <a href="?page=promotionManagement&page_num=<?= $page - 1 ?>">
-            Trước
+            &laquo;
         </a>
     <?php } ?>
 
@@ -289,7 +292,7 @@ while ($t = $typeResult->fetch_assoc()) $types[] = $t;
 
     <?php if ($page < $total_pages) { ?>
         <a href="?page=promotionManagement&page_num=<?= $page + 1 ?>">
-            Sau
+            &raquo;
         </a>
     <?php } ?>
 

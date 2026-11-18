@@ -58,8 +58,9 @@ try {
 }
 
 // 3. Hàm lấy dữ liệu thống kê
-function layThongKe($conn, $tu, $den) {
-   $sql = "
+function layThongKe($conn, $tu, $den)
+{
+    $sql = "
     SELECT
         COUNT(CASE WHEN loaiphieu = 'thu' THEN 1 END) AS so_phieu_thu,
         COUNT(CASE WHEN loaiphieu = 'chi' THEN 1 END) AS so_phieu_chi,
@@ -94,35 +95,40 @@ $chenh_lech = $tong_thu - $tong_chi;
 $so_phieu_thu = (int)$thongke['so_phieu_thu'];
 $so_phieu_chi = (int)$thongke['so_phieu_chi'];
 
-// 5. Lấy doanh thu theo từng ngày
+// 5. Phân trang và lấy doanh thu theo từng ngày
+$limit = 10; // Số dòng mỗi trang
+$page_num = isset($_GET['page_num']) ? (int)$_GET['page_num'] : 1;
+if ($page_num < 1) {
+    $page_num = 1;
+}
+$offset = ($page_num - 1) * $limit;
+
+// Đếm tổng số ngày có phát sinh thu/chi để tính tổng số trang
+$sql_count = "
+    SELECT COUNT(DISTINCT DATE(thoigian)) AS total_days
+    FROM thuchi
+    WHERE thoigian >= ?
+      AND thoigian < DATE_ADD(?, INTERVAL 1 DAY)
+";
+$stmt_count = $conn->prepare($sql_count);
+$stmt_count->bind_param("ss", $tu, $den);
+$stmt_count->execute();
+$total_records = (int)$stmt_count->get_result()->fetch_assoc()['total_days'];
+$total_pages = ceil($total_records / $limit);
+
+// Truy vấn dữ liệu gốc (dùng chung cho Export CSV)
 $sql_ngay = "
     SELECT
         DATE(thoigian) AS ngay,
-
-        COUNT(CASE
-            WHEN loaiphieu = 'thu' THEN 1
-        END) AS so_phieu_thu,
-
-        COUNT(CASE
-            WHEN loaiphieu = 'chi' THEN 1
-        END) AS so_phieu_chi,
-
-        SUM(CASE
-            WHEN loaiphieu = 'thu' THEN sotien
-            ELSE 0
-        END) AS doanhthu,
-
-        SUM(CASE
-            WHEN loaiphieu = 'chi' THEN sotien
-            ELSE 0
-        END) AS tongchi,
-
+        COUNT(CASE WHEN loaiphieu = 'thu' THEN 1 END) AS so_phieu_thu,
+        COUNT(CASE WHEN loaiphieu = 'chi' THEN 1 END) AS so_phieu_chi,
+        SUM(CASE WHEN loaiphieu = 'thu' THEN sotien ELSE 0 END) AS doanhthu,
+        SUM(CASE WHEN loaiphieu = 'chi' THEN sotien ELSE 0 END) AS tongchi,
         SUM(CASE
             WHEN loaiphieu = 'thu' THEN sotien
             WHEN loaiphieu = 'chi' THEN -sotien
             ELSE 0
         END) AS loinhuan
-
     FROM thuchi
     WHERE thoigian >= ?
       AND thoigian < DATE_ADD(?, INTERVAL 1 DAY)
@@ -130,13 +136,20 @@ $sql_ngay = "
     ORDER BY ngay DESC
 ";
 
-$stmt = $conn->prepare($sql_ngay);
-$stmt->bind_param("ss", $tu, $den);
+// Truy vấn có LIMIT & OFFSET để hiển thị ra bảng
+$sql_ngay_paginated = $sql_ngay . " LIMIT ? OFFSET ?";
+$stmt = $conn->prepare($sql_ngay_paginated);
+$stmt->bind_param("ssii", $tu, $den, $limit, $offset);
 $stmt->execute();
 $result_ngay = $stmt->get_result();
 
 // 6. Xuất dữ liệu CSV để mở bằng Excel
 if (isset($_GET['export']) && $_GET['export'] === 'csv') {
+    // Xóa sạch toàn bộ HTML/CSS của trang admin.php đã xuất ra trước đó
+    while (ob_get_level() > 0) {
+        ob_end_clean();
+    }
+
     $stmt_export = $conn->prepare($sql_ngay);
     $stmt_export->bind_param("ss", $tu, $den);
     $stmt_export->execute();
@@ -144,19 +157,23 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
 
     header('Content-Type: text/csv; charset=UTF-8');
     header('Content-Disposition: attachment; filename="bao_cao_doanh_thu.csv"');
+    header('Pragma: no-cache');
+    header('Expires: 0');
 
-    // BOM giúp Excel đọc tiếng Việt đúng hơn
+    // BOM giúp Excel đọc tiếng Việt có dấu không bị lỗi font
     echo "\xEF\xBB\xBF";
 
     $output = fopen('php://output', 'w');
-    fputcsv($output, ['Ngày', 'Số phiếu thu', 'Tổng doanh thu', 'Tổng chi']);
+    fputcsv($output, ['Ngày', 'Số phiếu thu', 'Số phiếu chi', 'Tổng doanh thu', 'Tổng chi', 'Lợi nhuận']);
 
     while ($row = $result_export->fetch_assoc()) {
         fputcsv($output, [
             $row['ngay'],
             $row['so_phieu_thu'],
+            $row['so_phieu_chi'],
             $row['doanhthu'],
-            $row['tongchi']
+            $row['tongchi'],
+            $row['loinhuan']
         ]);
     }
 
@@ -196,7 +213,7 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
 
             <label>Năm:</label>
             <input type="number" name="nam" min="2000" max="2100"
-                   value="<?= htmlspecialchars((string)$nam) ?>">
+                value="<?= htmlspecialchars((string)$nam) ?>">
         </div>
 
         <div id="chonKhoang" style="<?= $loai === 'khoang' ? '' : 'display:none;' ?>">
@@ -207,7 +224,7 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
             <input type="date" name="den_ngay" value="<?= htmlspecialchars($den_ngay) ?>">
         </div>
 
-        <button type="submit">Thống kê</button>
+        <button type="submit" class="hh-btn hh-btn-primary">Thống kê</button>
     </form>
 
     <?php if ($loi !== ''): ?>
@@ -222,92 +239,127 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
     </p>
 
     <!-- Các ô thống kê -->
-    <div class="revenue-cards">
-        <div class="revenue-card">
+    <div class="hh-stat-grid">
+        <div class="hh-stat-card">
             <h3>Số phiếu thu</h3>
             <p><?= number_format($so_phieu_thu) ?></p>
         </div>
-            <div class="revenue-card">
-    <h3>Số phiếu chi</h3>
-    <p><?= number_format($so_phieu_chi) ?></p>
-</div>
-        <div class="revenue-card">
+        <div class="hh-stat-card">
+            <h3>Số phiếu chi</h3>
+            <p><?= number_format($so_phieu_chi) ?></p>
+        </div>
+        <div class="hh-stat-card">
             <h3>Tổng doanh thu</h3>
             <p><?= number_format($tong_thu, 0, ',', '.') ?> VNĐ</p>
         </div>
 
-        <div class="revenue-card">
+        <div class="hh-stat-card">
             <h3>Tổng chi</h3>
             <p><?= number_format($tong_chi, 0, ',', '.') ?> VNĐ</p>
         </div>
 
-        <div class="revenue-card">
+        <div class="hh-stat-card">
             <h3>Chênh lệch thu chi</h3>
             <p><?= number_format($chenh_lech, 0, ',', '.') ?> VNĐ</p>
         </div>
     </div>
 
     <!-- Bảng thống kê -->
-    <h3>CHI TIẾT DOANH THU THEO NGÀY</h3>
+     <section class="hh-card">
+<h3>CHI TIẾT DOANH THU THEO NGÀY</h3>
+<div class="hh-table-wrap">
+ <table  class="hh-table">
+        <thead>
+            <tr>
+                <th>STT</th>
+                <th>Ngày</th>
+                <th>Số phiếu thu</th>
+                <th>Số phiếu chi</th>
+                <th>Doanh thu</th>
+                <th>Tổng chi</th>
+                <th>Lợi nhuận</th>
+            </tr>
+        </thead>
 
-    <table class="revenue-table">
-    <thead>
-        <tr>
-            <th>STT</th>
-            <th>Ngày</th>
-            <th>Số phiếu thu</th>
-            <th>Số phiếu chi</th>
-            <th>Doanh thu</th>
-            <th>Tổng chi</th>
-            <th>Lợi nhuận</th>
-        </tr>
-    </thead>
+        <tbody>
+            <?php if ($result_ngay->num_rows > 0): ?>
+                <?php $stt = 1; ?>
 
-    <tbody>
-        <?php if ($result_ngay->num_rows > 0): ?>
-            <?php $stt = 1; ?>
+                <?php while ($row = $result_ngay->fetch_assoc()): ?>
+                    <tr>
+                        <td><?= $stt++ ?></td>
 
-            <?php while ($row = $result_ngay->fetch_assoc()): ?>
+                        <td>
+                            <?= date('d/m/Y', strtotime($row['ngay'])) ?>
+                        </td>
+
+                        <td><?= number_format($row['so_phieu_thu']) ?></td>
+
+                        <td><?= number_format($row['so_phieu_chi']) ?></td>
+
+                        <td>
+                            <?= number_format($row['doanhthu'], 0, ',', '.') ?> VNĐ
+                        </td>
+
+                        <td>
+                            <?= number_format($row['tongchi'], 0, ',', '.') ?> VNĐ
+                        </td>
+
+                        <td>
+                            <strong>
+                                <?= number_format($row['loinhuan'], 0, ',', '.') ?> VNĐ
+                            </strong>
+                        </td>
+                    </tr>
+                <?php endwhile; ?>
+
+            <?php else: ?>
                 <tr>
-                    <td><?= $stt++ ?></td>
-
-                    <td>
-                        <?= date('d/m/Y', strtotime($row['ngay'])) ?>
-                    </td>
-
-                    <td><?= number_format($row['so_phieu_thu']) ?></td>
-
-                    <td><?= number_format($row['so_phieu_chi']) ?></td>
-
-                    <td>
-                        <?= number_format($row['doanhthu'], 0, ',', '.') ?> VNĐ
-                    </td>
-
-                    <td>
-                        <?= number_format($row['tongchi'], 0, ',', '.') ?> VNĐ
-                    </td>
-
-                    <td>
-                        <strong>
-                            <?= number_format($row['loinhuan'], 0, ',', '.') ?> VNĐ
-                        </strong>
+                    <td colspan="7">
+                        Không có dữ liệu trong khoảng thời gian này.
                     </td>
                 </tr>
-            <?php endwhile; ?>
+            <?php endif; ?>
+        </tbody>
+    </table>
+</div>
+   
+     </section>
+    
+    <!-- Thanh phân trang -->
+    <?php if ($total_pages > 1): ?>
+        <?php
+        // Gom các tham số bộ lọc hiện tại để không bị mất khi chuyển trang
+        $filter_params = [
+            'page'    => 'revenueManagement',
+            'loai'    => $loai,
+            'ngay'    => $ngay,
+            'thang'   => $thang,
+            'nam'     => $nam,
+            'tu_ngay' => $tu_ngay,
+            'den_ngay' => $den_ngay
+        ];
+        ?>
+        <div class="pagination-revenue">
+            <?php if ($page_num > 1): ?>
+                <a href="admin.php?<?= http_build_query(array_merge($filter_params, ['page_num' => $page_num - 1])) ?>">Trước</a>
+            <?php endif; ?>
 
-        <?php else: ?>
-            <tr>
-                <td colspan="7">
-                    Không có dữ liệu trong khoảng thời gian này.
-                </td>
-            </tr>
-        <?php endif; ?>
-    </tbody>
-</table>
+            <?php for ($i = 1; $i <= $total_pages; $i++): ?>
+                <a href="admin.php?<?= http_build_query(array_merge($filter_params, ['page_num' => $i])) ?>"
+                    class="<?= ($page_num === $i) ? 'active' : '' ?>">
+                    <?= $i ?>
+                </a>
+            <?php endfor; ?>
 
+            <?php if ($page_num < $total_pages): ?>
+                <a href="admin.php?<?= http_build_query(array_merge($filter_params, ['page_num' => $page_num + 1])) ?>">Sau</a>
+            <?php endif; ?>
+        </div>
+    <?php endif; ?>
     <!-- Xuất Excel -->
-    <a class="export-btn"
-       href="admin.php?page=revenueManagement&loai=<?= urlencode($loai) ?>
+    <a style="background: #007bff; color: white; padding: 5px 10px; text-decoration: none; border-radius: 3px;"
+        href="admin.php?page=revenueManagement&loai=<?= urlencode($loai) ?>
        &ngay=<?= urlencode($ngay) ?>
        &thang=<?= $thang ?>&nam=<?= $nam ?>
        &tu_ngay=<?= urlencode($tu_ngay) ?>
@@ -317,93 +369,70 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
 </div>
 
 <script>
-function doiLoaiThongKe() {
-    const loai = document.getElementById('loaiThongKe').value;
+    function doiLoaiThongKe() {
+        const loai = document.getElementById('loaiThongKe').value;
 
-    document.getElementById('chonNgay').style.display =
-        loai === 'ngay' ? 'block' : 'none';
+        document.getElementById('chonNgay').style.display =
+            loai === 'ngay' ? 'block' : 'none';
 
-    document.getElementById('chonThang').style.display =
-        loai === 'thang' ? 'block' : 'none';
+        document.getElementById('chonThang').style.display =
+            loai === 'thang' ? 'block' : 'none';
 
-    document.getElementById('chonKhoang').style.display =
-        loai === 'khoang' ? 'block' : 'none';
-}
+        document.getElementById('chonKhoang').style.display =
+            loai === 'khoang' ? 'block' : 'none';
+    }
 </script>
 
 <style>
-.revenue-container {
-    padding: 20px;
-}
+    .pagination-revenue {
+        display: flex;
+        justify-content: center;
+        gap: 6px;
+        margin: 15px 0 25px;
+        flex-wrap: wrap;
+    }
 
-.filter-form {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 12px;
-    margin-bottom: 20px;
-}
+    .pagination-revenue a {
+        padding: 7px 13px;
+        border: 1px solid #cbd5e1;
+        border-radius: 5px;
+        text-decoration: none;
+        color: #2F3E46;
+        font-size: 14px;
+        background: #fff;
+        transition: all 0.2s;
+    }
 
-.filter-form input,
-.filter-form select,
-.filter-form button {
-    padding: 9px;
-}
+    .pagination-revenue a:hover {
+        background: #e2e8f0;
+    }
 
-.filter-form button,
-.export-btn {
-    background: #2F3E46;
-    color: white;
-    border: none;
-    padding: 10px 16px;
-    border-radius: 5px;
-    cursor: pointer;
-    text-decoration: none;
-}
+    .pagination-revenue a.active {
+        background: #2F3E46;
+        color: #fff;
+        border-color: #2F3E46;
+        font-weight: bold;
+    }
 
-.revenue-cards {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 15px;
-    margin: 20px 0;
-}
+    .revenue-container {
+        padding: 20px;
+    }
 
-.revenue-card {
-    padding: 18px;
-    border-radius: 8px;
-    background: #F2F5F5;
-    text-align: center;
-}
+    .filter-form {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-bottom: 20px;
+    }
 
-.revenue-card h3 {
-    font-size: 16px;
-}
+    .filter-form input,
+    .filter-form select,
+    .filter-form button {
+        padding: 9px;
+    }
 
-.revenue-card p {
-    font-size: 20px;
-    font-weight: bold;
-    color: #2F3E46;
-}
-
-.revenue-table {
-    width: 100%;
-    border-collapse: collapse;
-    margin: 15px 0 25px;
-}
-
-.revenue-table th,
-.revenue-table td {
-    border: 1px solid #ddd;
-    padding: 10px;
-    text-align: center;
-}
-
-.revenue-table th {
-    background: #2F3E46;
-    color: white;
-}
-
-.error {
-    color: red;
-}
+    .error {
+        color: red;
+    }
 </style>

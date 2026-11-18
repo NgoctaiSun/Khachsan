@@ -29,7 +29,7 @@
             padding: 10px;
         }
 /* 2. Kẻ bảng cho admin */
- .admin__table {
+ /* .admin__table {
             border-collapse: collapse;
             width: 100%;
             border: 1px solid #ddd;
@@ -43,7 +43,7 @@
         tr:hover { background-color: aquamarine; transition: 0.3s; }
 .admin__table a {
           background: #dc3545; color: white; padding: 5px 10px; text-decoration: none; border-radius: 3px;
-        }
+        } */
         #popup {
             display: none;
             position: fixed;

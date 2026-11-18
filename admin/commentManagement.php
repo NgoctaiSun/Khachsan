@@ -50,8 +50,8 @@ $total_pages   = ceil($total_records / $limit);
 // 4. Truy vấn danh sách bình luận có phân trang
 // Giữ nguyên tên cột kh.hoten để khớp với bảng HTML bên dưới
 $sql = "SELECT bl.*, kh.hoten, p.sophong, lp.tenphong "
-     . $base_join . $where_sql 
-     . " ORDER BY bl.id DESC LIMIT ?, ?";
+    . $base_join . $where_sql
+    . " ORDER BY bl.id DESC LIMIT ?, ?";
 
 $list_params = $params;
 $list_params[] = $start;
@@ -84,415 +84,416 @@ $stats = $countResult->fetch_assoc();
                 <div class="alert alert-danger"><?= htmlspecialchars($error_message) ?></div>
             <?php endif; ?>
         </div>
-        </div>
-    
-       <div class="hh-stat-grid">
+    </div>
+
+    <div class="hh-stat-grid">
         <div class="hh-stat-card"><span>Tổng số bình luận</span><strong><?= (int)$stats['total'] ?></strong><small>Toàn hệ thống</small></div>
         <div class="hh-stat-card"><span>Bình luận đang hiển thị</span><strong><?= (int)$stats['active'] ?></strong><small>Đang hiển thị</small></div>
         <div class="hh-stat-card"><span>Bình luận bị ẩn</span><strong><?= (int)$stats['blocked'] ?></strong><small>Đang bị ẩn</small></div>
     </div>
-        
-    </div>
-      <div class="hh-card-heading">
-        <h2>Danh sách bình luận</h2>
-    </div>
-  <form method="GET" action="admin.php" class="hh-filter-bar">
-    <!-- Giữ lại tên page hiện tại trên URL để không bị đá ra trang chủ khi submit -->
-    <?php if (isset($_GET['page'])): ?>
-        <input type="hidden" name="page" value="<?= htmlspecialchars($_GET['page']) ?>">
-    <?php endif; ?>
-
-    <!-- Ô nhập từ khóa tìm kiếm -->
-    <input type="text"
-        name="q"
-        placeholder="Tìm tên loại phòng, số phòng, khách hàng, nội dung..."
-        value="<?= htmlspecialchars($keyword) ?>"
-        style="min-width: 300px;">
-
-    <!-- Dropdown lọc theo số sao -->
-    <select name="star" class="hh-select">
-        <option value="">-- Tất cả số sao --</option>
-        <?php for ($i = 5; $i >= 1; $i--): ?>
-            <option value="<?= $i ?>" <?= ($star === $i) ? 'selected' : '' ?>>
-                <?= $i ?> sao
-            </option>
-        <?php endfor; ?>
-    </select>
-
-    <button type="submit" class="hh-btn hh-btn-primary">Lọc dữ liệu</button>
-
-    <!-- Nút xóa bộ lọc: hiện khi có từ khóa HOẶC có chọn lọc số sao -->
-    <?php if ($keyword !== '' || $star !== ''): ?>
-        <a href="admin.php<?= isset($_GET['page']) ? '?page=' . urlencode($_GET['page']) : '' ?>" class="hh-btn">Đặt lại</a>
-    <?php endif; ?>
-</form>
-    <div class="hh-table-wrap">
-        <table class="hh-table">
-            <thead>
-                <tr>
-                    <th>ID</th>
-                    <th>Tên loại phòng</th>
-                    <th>Số phòng</th>
-                    <th>Tên khách hàng</th>
-                    <th>Nội dung</th>
-                    <th>Số sao</th>
-                    <th>Trạng thái</th>
-                    <th>Thao tác</th>
-                </tr>
-            </thead>
-            <tbody>
-                <?php while ($row = mysqli_fetch_assoc($result)): ?>
-                    <tr>
-                        <td><?= htmlspecialchars($row['id'] ?? '') ?></td>
-                        <td><?= htmlspecialchars($row['tenphong'] ?? '') ?></td>
-                        <td><?= htmlspecialchars($row['sophong'] ?? '') ?></td>
-                        <td><?= htmlspecialchars($row['hoten'] ?? '') ?></td>
-                        <td>
-                            <p class="mb-1 text-muted small" style="max-width: 300px;"><?= htmlspecialchars($row['noidung'] ?? '') ?></p>
-
-                            <?php if (!empty($row['phanhoi_admin'])): ?>
-                                <div class="p-2 bg-light border-start border-3 border-success rounded text-dark small mt-1">
-                                    <strong class="text-success"><i class="fa-solid fa-reply me-1"></i>Admin:</strong> <?= htmlspecialchars($row['phanhoi_admin']) ?>
-                                </div>
-                            <?php endif; ?>
-                        </td>
-                        <td>
-                            <span class="text-warning fw-bold">
-                                <?= htmlspecialchars($row['sao'] ?? '') ?> <i class="fa-solid fa-star text-warning"></i>
-                            </span>
-                        </td>
-                        <td><span class="hh-status hh-status-<?= $row['trangthai'] === 'danghienthi' ? 'green' : 'red' ?>"><?= htmlspecialchars($row['trangthai'] ?? '') ?></span></td>
-                        <td>
-                            <div class="d-flex justify-content-center gap-2">
-                                <!-- Nút Trả lời bình luận -->
-                                <button type="button" class="btn-submit" style="width:15px;"
-                                    onclick="openReplyModal(<?= $row['id'] ?>, '<?= htmlspecialchars(addslashes($row['traloi_admin'] ?? '')) ?>')"
-                                    title="Trả lời bình luận">
-                                    ↩
-                                </button>
-
-                                <!-- Nút Ẩn / Hiện bình luận -->
-                                <?php if (($row['trangthai'] ?? '') === 'dangan'): ?>
-                                    <a href="process_comment.php?id=<?= $row['id'] ?>&action=danghienthi"
-                                        onclick="return confirm('Bạn có chắc chắn muốn HIỂN THỊ bình luận này?')"
-                                        style="background: #28a745; color: white; padding: 5px 10px; text-decoration: none; border-radius: 3px;">
-                                        Hiển thị
-                                    </a>
-                                <?php else: ?>
-                                    <a href="process_comment.php?id=<?= $row['id'] ?>&action=dangan"
-                                        onclick="return confirm('Bạn có chắc chắn muốn Ẩn bình luận này?')"
-                                        style="background: #dc3545; color: white; padding: 5px 10px; text-decoration: none; border-radius: 3px;">
-                                        Ẩn
-                                    </a>
-                                <?php endif; ?>
-
-                                <!-- Nút Xóa bình luận có xác nhận -->
-                                <a href="process_comment.php?action=delete&id=<?= $row['id'] ?>"
-                                    class="btn-icon btn-delete"
-                                    title="Xóa vĩnh viễn"
-                                    onclick="return confirm('Bạn có chắc chắn muốn xóa vĩnh viễn bình luận này không vậy?')">
-                                    Xóa
-                                </a>
-                            </div>
-                        </td>
-                    </tr>
-                <?php endwhile; ?>
-            </tbody>
-        </table>
-    </div>
-</div>
-
-<!-- MODAL TRẢ LỜI BÌNH LUẬN -->
-<div id="modalTraLoiBinhLuan" class="reply-modal">
-    <div class="reply-modal-content">
-
-        <div class="reply-modal-header">
-            <h3>
-                <i class="fa-solid fa-reply"></i>
-                Trả lời bình luận
-            </h3>
-
-            <button type="button" class="reply-close"
-                onclick="closeReplyModal()">
-                &times;
-            </button>
+    <section class="hh-card">
+        <div class="hh-card-heading">
+            <h2>Danh sách bình luận</h2>
         </div>
 
-        <form action="process_comment.php" method="POST">
+        <form method="GET" action="admin.php" class="hh-filter-bar">
+            <?php if (isset($_GET['page'])): ?>
+                <input type="hidden" name="page" value="<?= htmlspecialchars($_GET['page']) ?>">
+            <?php endif; ?>
 
-            <div class="reply-modal-body">
+            <input type="text"
+                name="q"
+                placeholder="Tìm tên loại phòng, số phòng, khách hàng, nội dung..."
+                value="<?= htmlspecialchars($keyword) ?>"
+                style="min-width: 300px;">
 
-                <input type="hidden"
-                    name="id_binhluan"
-                    id="reply_id_binhluan">
+            <select name="star" class="hh-select">
+                <option value="">-- Tất cả số sao --</option>
+                <?php for ($i = 5; $i >= 1; $i--): ?>
+                    <option value="<?= $i ?>" <?= ($star === $i) ? 'selected' : '' ?>>
+                        <?= $i ?> sao
+                    </option>
+                <?php endfor; ?>
+            </select>
 
-                <label for="reply_noidung">
-                    Nội dung phản hồi từ Admin:
-                </label>
+            <button type="submit" class="hh-btn hh-btn-primary">Lọc dữ liệu</button>
 
-                <textarea
-                    name="phanhoi_admin"
-                    id="reply_noidung"
-                    rows="5"
-                    placeholder="Nhập câu trả lời của shop..."></textarea>
-
-            </div>
-
-            <div class="reply-modal-footer">
-                <button type="button"
-                    class="btn-cancel"
-                    onclick="closeReplyModal()">
-                    Hủy
-                </button>
-
-                <button type="submit" class="btn-submit" name="action" value="reply">
-                    <i class="fa-solid fa-paper-plane"></i>
-                    Gửi phản hồi
-                </button>
-            </div>
-
+            <?php if ($keyword !== '' || $star !== ''): ?>
+                <a href="admin.php<?= isset($_GET['page']) ? '?page=' . urlencode($_GET['page']) : '' ?>" class="hh-btn">Đặt lại</a>
+            <?php endif; ?>
         </form>
+
+        <div class="hh-table-wrap">
+            <table class="hh-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Tên loại phòng</th>
+                        <th>Số phòng</th>
+                        <th>Tên khách hàng</th>
+                        <th>Nội dung</th>
+                        <th>Số sao</th>
+                        <th>Trạng thái</th>
+                        <th>Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php while ($row = mysqli_fetch_assoc($result)): ?>
+                        <tr>
+                            <td><?= htmlspecialchars($row['id'] ?? '') ?></td>
+                            <td><?= htmlspecialchars($row['tenphong'] ?? '') ?></td>
+                            <td><?= htmlspecialchars($row['sophong'] ?? '') ?></td>
+                            <td><?= htmlspecialchars($row['hoten'] ?? '') ?></td>
+                            <td>
+                              <p style="margin: 0 0 6px 0; color: #334155; font-size: 13.5px; line-height: 1.5; max-width: 300px; white-space: normal; word-wrap: break-word;">
+    <?= htmlspecialchars($row['noidung'] ?? '') ?>
+</p>
+
+<?php if (!empty($row['phanhoi_admin'])): ?>
+    <div style="max-width: 300px; margin-top: 6px; padding: 8px 12px; background: #f0fdf4; border-left: 3px solid #16a34a; border-radius: 0 6px 6px 0; font-size: 13px; line-height: 1.5; color: #1e293b; white-space: normal; word-wrap: break-word; box-sizing: border-box; text-align: left;">
+        <strong style="color: #15803d;">Admin:</strong> <?= nl2br(htmlspecialchars(trim($row['phanhoi_admin']))) ?>
     </div>
-</div>
+<?php endif; ?>
+                            </td>
+                            <td>
+                                <span class="text-warning fw-bold">
+                                    <?= htmlspecialchars($row['sao'] ?? '') ?> <i class="fa-solid fa-star text-warning"></i>
+                                </span>
+                            </td>
+                            <td><span class="hh-status hh-status-<?= $row['trangthai'] === 'danghienthi' ? 'green' : 'red' ?>"><?= htmlspecialchars($row['trangthai'] ?? '') ?></span></td>
+                            <td style="width: 1%; white-space: nowrap; padding: 6px 8px;">
+                                <div style="display: grid; grid-template-columns: repeat(2, 54px); gap: 4px; justify-content: center;">
+                                    <!-- Nút 1 (Hàng trên - Trái): Trả lời bình luận -->
+                                    <button type="button" class="btn-submit"
+                                        style="width: 54px; height: 24px; padding: 0; border: none; border-radius: 3px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font-size: 12px; box-sizing: border-box;"
+                                        onclick="openReplyModal(<?= $row['id'] ?>, '<?= htmlspecialchars(addslashes($row['traloi_admin'] ?? '')) ?>')"
+                                        title="Trả lời bình luận">
+                                        ↩
+                                    </button>
 
-<!-- PHÂN TRANG -->
-<div class="pagination">
-    <?php if ($page > 1) { ?>
-        <a href="?page=commentManagement&page_num=<?= $page - 1 ?>">
-            Trước
-        </a>
-    <?php } ?>
+                                    <!-- Nút 2 (Hàng trên - Phải): Ẩn / Hiện bình luận -->
+                                    <?php if (($row['trangthai'] ?? '') === 'dangan'): ?>
+                                        <a href="process_comment.php?id=<?= $row['id'] ?>&action=danghienthi"
+                                            onclick="return confirm('Bạn có chắc chắn muốn HIỂN THỊ bình luận này?')"
+                                            style="width: 54px; height: 24px; background: #28a745; color: white; text-decoration: none; border-radius: 3px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; box-sizing: border-box;">
+                                            Hiển thị
+                                        </a>
+                                    <?php else: ?>
+                                        <a href="process_comment.php?id=<?= $row['id'] ?>&action=dangan"
+                                            onclick="return confirm('Bạn có chắc chắn muốn Ẩn bình luận này?')"
+                                            style="width: 54px; height: 24px; background: #dc3545; color: white; text-decoration: none; border-radius: 3px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; box-sizing: border-box;">
+                                            Ẩn
+                                        </a>
+                                    <?php endif; ?>
 
-    <?php for ($i = 1; $i <= $total_pages; $i++) { ?>
-        <a href="?page=commentManagement&page_num=<?= $i ?>"
-            class="<?= ($page == $i) ? 'active' : '' ?>">
-            <?= $i ?>
-        </a>
-    <?php } ?>
+                                    <!-- Nút 3 (Hàng dưới): Xóa bình luận -->
+                                    <a href="process_comment.php?action=delete&id=<?= $row['id'] ?>"
+                                        class="btn-icon btn-delete"
+                                        style="width: 54px; height: 24px; padding: 0; border-radius: 3px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; font-size: 12px; box-sizing: border-box;"
+                                        title="Xóa vĩnh viễn"
+                                        onclick="return confirm('Bạn có chắc chắn muốn xóa vĩnh viễn bình luận này không vậy?')">
+                                        Xóa
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                    <?php endwhile; ?>
+                </tbody>
+            </table>
+        </div>
+    </section>
 
-    <?php if ($page < $total_pages) { ?>
-        <a href="?page=commentManagement&page_num=<?= $page + 1 ?>">
-            Sau
-        </a>
-    <?php } ?>
-</div>
-<script>
-    // Hàm mở Modal Trả lời
-    function openReplyModal(id, currentReply) {
+    <!-- MODAL TRẢ LỜI BÌNH LUẬN -->
+    <div id="modalTraLoiBinhLuan" class="reply-modal">
+        <div class="reply-modal-content">
 
-        document.getElementById('reply_id_binhluan').value = id;
+            <div class="reply-modal-header">
+                <h3>
+                    <i class="fa-solid fa-reply"></i>
+                    Trả lời bình luận
+                </h3>
 
-        document.getElementById('reply_noidung').value = currentReply;
+                <button type="button" class="reply-close"
+                    onclick="closeReplyModal()">
+                    &times;
+                </button>
+            </div>
 
-        document.getElementById('modalTraLoiBinhLuan').style.display = 'flex';
-    }
+            <form action="process_comment.php" method="POST">
 
-    // Đóng Modal
-    function closeReplyModal() {
-        document.getElementById('modalTraLoiBinhLuan').style.display = 'none';
-    }
+                <div class="reply-modal-body">
 
-    // Bấm ra ngoài Modal để đóng
-    document.getElementById('modalTraLoiBinhLuan').addEventListener('click', function(e) {
-        if (e.target === this) {
-            closeReplyModal();
+                    <input type="hidden"
+                        name="id_binhluan"
+                        id="reply_id_binhluan">
+
+                    <label for="reply_noidung">
+                        Nội dung phản hồi từ Admin:
+                    </label>
+
+                    <textarea
+                        name="phanhoi_admin"
+                        id="reply_noidung"
+                        rows="5"
+                        placeholder="Nhập câu trả lời của shop..."></textarea>
+
+                </div>
+
+                <div class="reply-modal-footer">
+                    <button type="button"
+                        class="btn-cancel"
+                        onclick="closeReplyModal()">
+                        Hủy
+                    </button>
+
+                    <button type="submit" class="btn-submit" name="action" value="reply">
+                        <i class="fa-solid fa-paper-plane"></i>
+                        Gửi phản hồi
+                    </button>
+                </div>
+
+            </form>
+        </div>
+    </div>
+
+    <!-- PHÂN TRANG -->
+    <div class="pagination">
+        <?php if ($page > 1) { ?>
+            <a href="?page=commentManagement&page_num=<?= $page - 1 ?>">
+                &laquo;
+            </a>
+        <?php } ?>
+
+        <?php for ($i = 1; $i <= $total_pages; $i++) { ?>
+            <a href="?page=commentManagement&page_num=<?= $i ?>"
+                class="<?= ($page == $i) ? 'active' : '' ?>">
+                <?= $i ?>
+            </a>
+        <?php } ?>
+
+        <?php if ($page < $total_pages) { ?>
+            <a href="?page=commentManagement&page_num=<?= $page + 1 ?>">
+                &raquo;
+            </a>
+        <?php } ?>
+    </div>
+    <script>
+        // Hàm mở Modal Trả lời
+        function openReplyModal(id, currentReply) {
+
+            document.getElementById('reply_id_binhluan').value = id;
+
+            document.getElementById('reply_noidung').value = currentReply;
+
+            document.getElementById('modalTraLoiBinhLuan').style.display = 'flex';
         }
-    });
 
-    // Nhấn ESC để đóng Modal
-    document.addEventListener('keydown', function(e) {
-        if (e.key === 'Escape') {
-            closeReplyModal();
-        }
-    });
-</script>
-<style>
-    /* Lớp nền Modal */
-    .reply-modal {
-        display: none;
-        position: fixed;
-        z-index: 9999;
-        inset: 0;
-        background: rgba(0, 0, 0, 0.5);
-
-        justify-content: center;
-        align-items: center;
-
-        padding: 15px;
-    }
-
-    /* Nội dung Modal */
-    .reply-modal-content {
-        background: #fff;
-        width: 100%;
-        max-width: 500px;
-        border-radius: 12px;
-        overflow: hidden;
-
-        box-shadow: 0 5px 25px rgba(0, 0, 0, 0.2);
-
-        animation: modalShow 0.25s ease;
-    }
-
-    /* Hiệu ứng xuất hiện */
-    @keyframes modalShow {
-        from {
-            opacity: 0;
-            transform: translateY(-20px);
+        // Đóng Modal
+        function closeReplyModal() {
+            document.getElementById('modalTraLoiBinhLuan').style.display = 'none';
         }
 
-        to {
-            opacity: 1;
-            transform: translateY(0);
+        // Bấm ra ngoài Modal để đóng
+        document.getElementById('modalTraLoiBinhLuan').addEventListener('click', function(e) {
+            if (e.target === this) {
+                closeReplyModal();
+            }
+        });
+
+        // Nhấn ESC để đóng Modal
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                closeReplyModal();
+            }
+        });
+    </script>
+    <style>
+        /* Lớp nền Modal */
+        .reply-modal {
+            display: none;
+            position: fixed;
+            z-index: 9999;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.5);
+
+            justify-content: center;
+            align-items: center;
+
+            padding: 15px;
         }
-    }
 
-    /* Header */
-    .reply-modal-header {
-        background: #198754;
-        color: white;
-        padding: 16px 20px;
+        /* Nội dung Modal */
+        .reply-modal-content {
+            background: #fff;
+            width: 100%;
+            max-width: 500px;
+            border-radius: 12px;
+            overflow: hidden;
 
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-    }
+            box-shadow: 0 5px 25px rgba(0, 0, 0, 0.2);
 
-    .reply-modal-header h3 {
-        margin: 0;
-        font-size: 19px;
-        font-weight: 600;
-    }
+            animation: modalShow 0.25s ease;
+        }
 
-    .reply-close {
-        border: none;
-        background: none;
-        color: white;
-        font-size: 28px;
-        cursor: pointer;
-    }
+        /* Hiệu ứng xuất hiện */
+        @keyframes modalShow {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
 
-    /* Body */
-    .reply-modal-body {
-        padding: 25px 20px;
-    }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
 
-    .reply-modal-body label {
-        display: block;
-        font-weight: 600;
-        margin-bottom: 10px;
-        color: #333;
-    }
+        /* Header */
+        .reply-modal-header {
+            background: #198754;
+            color: white;
+            padding: 16px 20px;
 
-    .reply-modal-body textarea {
-        width: 100%;
-        min-height: 120px;
-        padding: 12px;
-        border: 1px solid #ced4da;
-        border-radius: 8px;
-        resize: vertical;
-        font-family: inherit;
-        font-size: 14px;
-        box-sizing: border-box;
-        outline: none;
-    }
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
 
-    .reply-modal-body textarea:focus {
-        border-color: #198754;
-        box-shadow: 0 0 0 3px rgba(25, 135, 84, 0.12);
-    }
+        .reply-modal-header h3 {
+            margin: 0;
+            font-size: 19px;
+            font-weight: 600;
+        }
 
-    /* Footer */
-    .reply-modal-footer {
-        background: #f8f9fa;
-        padding: 15px 20px;
+        .reply-close {
+            border: none;
+            background: none;
+            color: white;
+            font-size: 28px;
+            cursor: pointer;
+        }
 
-        display: flex;
-        justify-content: flex-end;
-        gap: 10px;
-    }
+        /* Body */
+        .reply-modal-body {
+            padding: 25px 20px;
+        }
 
-    .reply-modal-footer button {
-        padding: 9px 18px;
-        border: none;
-        border-radius: 20px;
-        cursor: pointer;
-        font-weight: 600;
-    }
+        .reply-modal-body label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 10px;
+            color: #333;
+        }
 
-    .btn-cancel {
-        background: #6c757d;
-        color: white;
-    }
+        .reply-modal-body textarea {
+            width: 100%;
+            min-height: 120px;
+            padding: 12px;
+            border: 1px solid #ced4da;
+            border-radius: 8px;
+            resize: vertical;
+            font-family: inherit;
+            font-size: 14px;
+            box-sizing: border-box;
+            outline: none;
+        }
 
-    .btn-submit {
-        background: #198754;
-        color: white;
-    }
+        .reply-modal-body textarea:focus {
+            border-color: #198754;
+            box-shadow: 0 0 0 3px rgba(25, 135, 84, 0.12);
+        }
 
-    .btn-cancel:hover {
-        background: #565e64;
-    }
+        /* Footer */
+        .reply-modal-footer {
+            background: #f8f9fa;
+            padding: 15px 20px;
 
-    .btn-submit:hover {
-        background: #146c43;
-    }
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+        }
 
-    /* Action Buttons */
-    .action-buttons {
-        display: flex;
-        justify-content: center;
-        gap: 6px;
-    }
+        .reply-modal-footer button {
+            padding: 9px 18px;
+            border: none;
+            border-radius: 20px;
+            cursor: pointer;
+            font-weight: 600;
+        }
 
-    .btn-icon {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 32px;
-        height: 32px;
-        border-radius: 6px;
-        border: 1px solid #ced4da;
-        background: #fff;
-        cursor: pointer;
-        text-decoration: none;
-        color: #43494f;
-        transition: all 0.2s;
-    }
+        .btn-cancel {
+            background: #6c757d;
+            color: white;
+        }
 
-    .btn-reply {
-        color: #0d6efd;
-        border-color: #0d6efd;
-    }
+        .btn-submit {
+            background: #198754;
+            color: white;
+        }
 
-    .btn-reply:hover {
-        background: #0d6efd;
-        color: #fff;
-    }
+        .btn-cancel:hover {
+            background: #565e64;
+        }
 
-    .btn-reply.is-replied {
-        background: #198754;
-        color: #fff;
-        border-color: #198754;
-    }
+        .btn-submit:hover {
+            background: #146c43;
+        }
 
-    .btn-toggle {
-        color: #fd7e14;
-        border-color: #fd7e14;
-    }
+        /* Action Buttons */
+        .action-buttons {
+            display: flex;
+            justify-content: center;
+            gap: 6px;
+        }
 
-    .btn-toggle:hover {
-        background: #fd7e14;
-        color: #fff;
-    }
+        .btn-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 32px;
+            height: 32px;
+            border-radius: 6px;
+            border: 1px solid #ced4da;
+            background: #fff;
+            cursor: pointer;
+            text-decoration: none;
+            color: #43494f;
+            transition: all 0.2s;
+        }
 
-    .btn-delete {
-        color: #dc3545;
-        border-color: #dc3545;
-    }
+        .btn-reply {
+            color: #0d6efd;
+            border-color: #0d6efd;
+        }
 
-    .btn-delete:hover {
-        background: #dc3545;
-        color: #fff;
-    }
-</style>
+        .btn-reply:hover {
+            background: #0d6efd;
+            color: #fff;
+        }
+
+        .btn-reply.is-replied {
+            background: #198754;
+            color: #fff;
+            border-color: #198754;
+        }
+
+        .btn-toggle {
+            color: #fd7e14;
+            border-color: #fd7e14;
+        }
+
+        .btn-toggle:hover {
+            background: #fd7e14;
+            color: #fff;
+        }
+
+        .btn-delete {
+            color: #dc3545;
+            border-color: #dc3545;
+        }
+
+        .btn-delete:hover {
+            background: #dc3545;
+            color: #fff;
+        }
+    </style>
