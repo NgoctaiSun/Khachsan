@@ -30,6 +30,31 @@
         transition: 0.3s;
         transform: scale(1.1);
     }
+    /* CSS cho nút cuộn lên đầu trang */
+        #scrollTopBtn {
+            display: none; /* Mặc định ẩn nút khi ở đầu trang */
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            z-index: 99;
+            border: 2px solid #d4af7c;
+            outline: none;
+            background-color: #2F3E46;
+            color: #d4af7c;
+            cursor: pointer;
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            font-size: 20px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+            transition: all 0.3s ease;
+        }
+
+        #scrollTopBtn:hover {
+            background-color: #d4af7c;
+            color: #2F3E46;
+            transform: translateY(-3px); /* Hiệu ứng nảy nhẹ khi di chuột vào */
+        }
     </style>
 </head>
 <body>
@@ -66,5 +91,7 @@
 
     </div>
 </footer>
+<!-- Nút cuộn lên đầu trang -->
+    <button onclick="scrollToTop()" id="scrollTopBtn" title="Lên đầu trang">&#8593;</button>
 </body>
 </html>

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Document</title>
-        <link rel="stylesheet" href="css/hotel.css?v=3">
+        <link rel="stylesheet" href="css/hotel.css?v=4">
         <link rel="stylesheet" href="css/UI.css?v=3">
         <link rel="stylesheet" href="css/harmony-admin.css?v=2">
     <style>
@@ -59,3 +59,4 @@ else {
     ?>
 </body>
 </html>
+<script src="function.js"></script>

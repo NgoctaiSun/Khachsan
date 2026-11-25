@@ -5,11 +5,30 @@ $keyword = isset($_GET['keyword']) ? trim($_GET['keyword']) : '';
 
 if ($keyword !== '') {
     $safeKeyword = '%' . mysqli_real_escape_string($conn, $keyword) . '%';
-    $sql = "SELECT * FROM loaiphong 
-            WHERE trangthai = 'hoatdong' 
-              AND (tenphong LIKE '$safeKeyword' OR mota LIKE '$safeKeyword')";
+    
+    // Chuyển từ khóa về dạng số thuần túy nếu người dùng nhập kiểu "2.000.000" hoặc "2,000,000"
+    $numericKeyword = preg_replace('/[^0-9]/', '', $keyword);
+    $safeNumeric = $numericKeyword !== '' ? '%' . mysqli_real_escape_string($conn, $numericKeyword) . '%' : $safeKeyword;
+
+    $sql = "SELECT lp.*, GROUP_CONCAT(p.sophong ORDER BY p.sophong ASC SEPARATOR ', ') AS danh_sach_sophong
+            FROM loaiphong lp
+            LEFT JOIN phong p ON lp.id = p.id_loaiphong
+            WHERE lp.trangthai = 'hoatdong' 
+              AND (
+                  lp.tenphong LIKE '$safeKeyword' 
+                  OR lp.mota LIKE '$safeKeyword'
+                  OR CAST(lp.sokhach AS CHAR) LIKE '$safeKeyword'
+                  OR CAST(lp.gia AS CHAR) LIKE '$safeNumeric'
+                  OR CAST(lp.dientich AS CHAR) LIKE '$safeKeyword'
+                  OR p.sophong LIKE '$safeKeyword'
+              )
+            GROUP BY lp.id";
 } else {
-    $sql = "SELECT * FROM loaiphong WHERE trangthai = 'hoatdong'";
+    $sql = "SELECT lp.*, GROUP_CONCAT(p.sophong ORDER BY p.sophong ASC SEPARATOR ', ') AS danh_sach_sophong
+            FROM loaiphong lp
+            LEFT JOIN phong p ON lp.id = p.id_loaiphong
+            WHERE lp.trangthai = 'hoatdong'
+            GROUP BY lp.id";
 }
 
 $result = mysqli_query($conn, $sql);

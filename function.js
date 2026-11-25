@@ -47,3 +47,19 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 });
+// Theo dõi sự kiện cuộn chuột của người dùng
+        window.onscroll = function() {
+            if (document.body.scrollTop > 200 || document.documentElement.scrollTop > 200) {
+                scrollTopBtn.style.display = "block"; // Hiện nút khi cuộn xuống quá 200px
+            } else {
+                scrollTopBtn.style.display = "none";  // Ẩn nút khi ở gần đầu trang
+            }
+        };
+
+        // Hàm xử lý cuộn mượt lên đầu trang
+        function scrollToTop() {
+            window.scrollTo({
+                top: 0,
+                behavior: "smooth"
+            });
+        }
