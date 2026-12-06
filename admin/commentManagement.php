@@ -119,7 +119,7 @@ $stats = $countResult->fetch_assoc();
             <button type="submit" class="hh-btn hh-btn-primary">Lọc dữ liệu</button>
 
             <?php if ($keyword !== '' || $star !== ''): ?>
-                <a href="admin.php<?= isset($_GET['page']) ? '?page=' . urlencode($_GET['page']) : '' ?>" class="hh-btn">Đặt lại</a>
+                <a href="admin.php<?= isset($_GET['page']) ? '?page=' . urlencode($_GET['page']) : '' ?>" class="hh-btn hh-btn-light">Đặt lại</a>
             <?php endif; ?>
         </form>
 
@@ -127,7 +127,7 @@ $stats = $countResult->fetch_assoc();
             <table class="hh-table">
                 <thead>
                     <tr>
-                        <th>ID</th>
+                        <th>Mã bình luận</th>
                         <th>Tên loại phòng</th>
                         <th>Số phòng</th>
                         <th>Tên khách hàng</th>

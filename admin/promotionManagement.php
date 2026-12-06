@@ -229,14 +229,14 @@ while ($t = $typeResult->fetch_assoc()) $types[] = $t;
 
         <!-- Nút xóa bộ lọc: hiện khi có ít nhất 1 tiêu chí đang được lọc -->
         <?php if ($keyword !== '' || $nights !== '' || $discount !== ''): ?>
-            <a href="admin.php<?= isset($_GET['page']) ? '?page=' . urlencode($_GET['page']) : '' ?>" class="hh-btn">Đặt lại</a>
+            <a href="admin.php<?= isset($_GET['page']) ? '?page=' . urlencode($_GET['page']) : '' ?>" class="hh-btn hh-btn-light">Đặt lại</a>
         <?php endif; ?>
     </form>
     <div class="hh-table-wrap">
         <table class="hh-table">
             <thead>
                 <tr>
-                    <th>ID</th>
+                    <th>Mã khuyến mãi</th>
                     <th>Loại phòng</th>
                     <th>Đêm</th>
                     <th>Giảm giá %</th>

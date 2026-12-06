@@ -136,8 +136,8 @@ $types = "";
 
 // 1. Tìm kiếm theo Tên loại phòng hoặc Mô tả
 if ($keyword !== '') {
-    // Lưu ý: Đổi `tenloaiphong`, `mota` thành tên cột thực tế trong bảng của bạn
-    $where_clauses[] = "(tenloaiphong LIKE ? OR mota LIKE ?)";
+    // Lưu ý: Đổi `tenphong`, `mota` thành tên cột thực tế trong bảng của bạn
+    $where_clauses[] = "(tenphong LIKE ? OR mota LIKE ?)";
     $search_term = "%$keyword%";
     $params[] = $search_term;
     $params[] = $search_term;
@@ -295,14 +295,14 @@ $is_filtering = ($keyword !== '' || $so_khach !== '' || $gia_max !== '' || $dien
 
     <!-- Nút xóa bộ lọc, chỉ hiện khi đang có ít nhất 1 điều kiện lọc -->
     <?php if ($is_filtering): ?>
-        <a href="admin.php<?= isset($_GET['page']) ? '?page=' . urlencode($_GET['page']) : '' ?>" class="hh-btn">Đặt lại</a>
+        <a href="admin.php<?= isset($_GET['page']) ? '?page=' . urlencode($_GET['page']) : '' ?>" class="hh-btn hh-btn-light">Đặt lại</a>
     <?php endif; ?>
 </form>
     <div class="hh-table-wrap">
         <table class="hh-table">
             <thead>
                 <tr>
-                    <th>ID</th>
+                    <th>Mã loại phòng</th>
                     <th>Tên loại phòng</th>
                     <th>Mô tả</th>
                     <th>Số khách</th>

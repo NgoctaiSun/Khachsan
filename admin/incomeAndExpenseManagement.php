@@ -214,7 +214,7 @@ if (isset($_GET['id'])) {
             <table class="admin__table table hh-table">
                 <thead>
                     <tr>
-                        <th>ID</th>
+                        <th>Mã thu chi</th>
                         <th>Loại</th>
                         <th>Nội dung</th>
                         <th>Số tiền</th>

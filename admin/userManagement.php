@@ -232,7 +232,7 @@ $result = $stmt->get_result();
             <button type="submit" class="hh-btn hh-btn-primary">Lọc dữ liệu</button>
 
             <?php if ($keyword !== ''): ?>
-                <a href="admin.php<?= isset($_GET['page']) ? '?page=' . urlencode($_GET['page']) : '' ?>" class="hh-btn">Đặt lại</a>
+                <a href="admin.php<?= isset($_GET['page']) ? '?page=' . urlencode($_GET['page']) : '' ?>" class="hh-btn hh-btn-light">Đặt lại</a>
             <?php endif; ?>
         </form>
 
@@ -240,7 +240,7 @@ $result = $stmt->get_result();
             <table class="hh-table">
                 <thead>
                     <tr>
-                        <th>ID</th>
+                        <th>Mã người dùng</th>
                         <th>Tên khách hàng</th>
                         <th>Số điện thoại</th>
                         <th>Địa chỉ</th>

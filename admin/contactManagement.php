@@ -200,13 +200,13 @@ $result = $stmt->get_result();
 
             <!-- Nút xóa bộ lọc, chỉ hiện khi đang có từ khóa tìm kiếm -->
             <?php if ($keyword !== ''): ?>
-                <a href="admin.php<?= isset($_GET['page']) ? '?page=' . urlencode($_GET['page']) : '' ?>" class="hh-btn">Đặt lại</a>
+                <a href="admin.php<?= isset($_GET['page']) ? '?page=' . urlencode($_GET['page']) : '' ?>" class="hh-btn hh-btn-light">Đặt lại</a>
             <?php endif; ?>
         </form>
         <div class="hh-table-wrap">
             <table class="hh-table">
                 <tr>
-                    <th>ID</th>
+                    <th>Mã liên hệ</th>
                     <th>Họ và tên</th>
                     <th>Email</th>
                     <th>Số điện thoại</th>

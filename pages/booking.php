@@ -286,7 +286,7 @@ $roomStmt->close();
 
                 <?php if ($keyword !== ''): ?>
                     <a href="index.php?page=<?= urlencode($_GET['page'] ?? '') ?>&id=<?= $typeId ?>"
-                        class="hh-btn">
+                        class="hh-btn hh-btn-light">
                         Đặt lại
                     </a>
                 <?php endif; ?>
