@@ -38,7 +38,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delet
         }
     }
 }
+//Cập nhật trạng thái phòng
+// Đổi nhanh trạng thái phòng
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'change_status') {
+    $id = (int)($_POST['id'] ?? 0);
+    $status = trim($_POST['trangthai'] ?? '');
+    $allowedStatus = ['Trong', 'Da dat', 'Bao tri'];
 
+    if ($id > 0 && in_array($status, $allowedStatus, true)) {
+        $stmt = $conn->prepare("UPDATE phong SET trangthai=? WHERE id=?");
+        $stmt->bind_param("si", $status, $id);
+        $message = $stmt->execute()
+            ? roomNotice('success', 'Đã cập nhật trạng thái phòng.')
+            : roomNotice('error', 'Cập nhật trạng thái thất bại.');
+        $stmt->close();
+    }
+}
 // Thêm hoặc cập nhật
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['action'] ?? '', ['add','edit'], true)) {
     $action = $_POST['action'];
@@ -298,16 +313,28 @@ $stats = $countResult->fetch_assoc();
                         <td><?= number_format((float)$r['gia'],0,',','.') ?>đ</td>
                         <td><span class="hh-status hh-status-<?= $r['trangthai']==='Trong'?'green':($r['trangthai']==='Bao tri'?'red':'gold') ?>"><?= htmlspecialchars($r['trangthai']) ?></span></td>
                         <td>
-                            <div class="hh-actions">
-                                <a class="hh-btn hh-btn-small hh-btn-light" href="admin.php?page=roomManagement&edit=<?= (int)$r['id'] ?>#roomForm">Sửa</a>
-                                <?php if ($isAdmin): ?>
-                                <form method="post" class="hh-inline-form" data-confirm="Bạn chắc chắn muốn xóa phòng <?= htmlspecialchars($r['sophong']) ?>?">
-                                    <input type="hidden" name="action" value="delete">
-                                    <input type="hidden" name="id" value="<?= (int)$r['id'] ?>">
-                                    <button class="hh-btn hh-btn-small hh-btn-danger" type="submit">Xóa</button>
-                                </form>
-                                <?php endif; ?>
-                            </div>
+                           <div class="hh-actions">
+    <!-- Đổi trạng thái nhanh -->
+    <form method="post" class="hh-inline-form">
+        <input type="hidden" name="action" value="change_status">
+        <input type="hidden" name="id" value="<?= (int)$r['id'] ?>">
+        <select name="trangthai" onchange="this.form.submit()" class="hh-btn hh-btn-small">
+            <option value="Trong" <?= $r['trangthai']==='Trong'?'selected':'' ?>>Trống</option>
+            <option value="Da dat" <?= $r['trangthai']==='Da dat'?'selected':'' ?>>Đã đặt</option>
+            <option value="Bao tri" <?= $r['trangthai']==='Bao tri'?'selected':'' ?>>Bảo trì</option>
+        </select>
+    </form>
+
+    <a class="hh-btn hh-btn-small hh-btn-light" href="admin.php?page=roomManagement&edit=<?= (int)$r['id'] ?>#roomForm">Sửa</a>
+    
+    <?php if ($isAdmin): ?>
+    <form method="post" class="hh-inline-form" data-confirm="Bạn chắc chắn muốn xóa phòng <?= htmlspecialchars($r['sophong']) ?>?">
+        <input type="hidden" name="action" value="delete">
+        <input type="hidden" name="id" value="<?= (int)$r['id'] ?>">
+        <button class="hh-btn hh-btn-small hh-btn-danger" type="submit">Xóa</button>
+    </form>
+    <?php endif; ?>
+</div>
                         </td>
                     </tr>
                     <?php endwhile; ?>
