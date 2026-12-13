@@ -356,7 +356,7 @@ $is_filtering = ($keyword !== '' || $so_khach !== '' || $gia_max !== '' || $dien
                             <?php if (($row['trangthai'] ?? '') === 'baotri'): ?>
                                 <a href="process_blockRoomType.php?id=<?= $row['id'] ?>&trangthai=hoatdong"
                                     onclick="return confirm('Bạn có chắc chắn cho loại phòng này hoạt động?')"
-                                    style="background: #28a745; color: white; padding: 5px 10px; text-decoration: none; border-radius: 3px;">
+                                    style="background: #28a745; color: white; padding: 5px 10px; text-decoration: none; border-radius: 3px; width: 70px; display: inline-block; text-align: center;">
                                     Hoạt động
                                 </a>
                             <?php else: ?>
