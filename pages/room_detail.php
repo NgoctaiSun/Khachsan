@@ -71,7 +71,8 @@ if (!empty($username)) {
         $sqlBooked = "SELECT DISTINCT phong.id AS id_phong, phong.sophong, datphong.id AS id_datphong
                       FROM datphong 
                       JOIN phong ON datphong.id_phong = phong.id
-                      WHERE phong.id_loaiphong = ? AND datphong.id_taikhoan = ?";
+                      WHERE phong.id_loaiphong = ? AND datphong.id_taikhoan = ?
+                       AND datphong.trangthai = 'Hoan tat'";
 
         $stmtBooked = $conn->prepare($sqlBooked);
         $stmtBooked->bind_param("ii", $id, $currentUserId);
